@@ -12,6 +12,11 @@ come from `DateTimePickers`; `floating.ts` comes from `utils`; `getModalStyles.t
 `components/Modal`; `mixins.ts` retains only `getFocusStyles` from `themes/mixins.ts`.
 Public UI components come from the pinned `@grafana/ui` package.
 
+Upstream fixes included:
+
+- [grafana #138519](https://github.com/grafana/grafana/pull/138519): remove the conflicting
+  `aria-roledescription` from the presentation list. Option labels and keyboard selection remain unchanged.
+
 Local changes:
 
 - Default quick ranges belong to the selector.

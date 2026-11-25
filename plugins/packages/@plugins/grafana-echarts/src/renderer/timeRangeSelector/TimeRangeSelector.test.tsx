@@ -55,3 +55,14 @@ it('supports selection when localStorage is blocked', async () => {
     storage.mockRestore();
   }
 });
+
+it('keeps quick-range labels and keyboard selection without conflicting presentation attributes', async () => {
+  const { user, onChange } = setup();
+  const option = screen.getByRole('checkbox', { name: 'Last 5 minutes' });
+  const list = option.closest('ul');
+  expect(list).toHaveAttribute('role', 'presentation');
+  expect(list).not.toHaveAttribute('aria-roledescription');
+  option.focus();
+  await user.keyboard('{Enter}');
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ raw: { from: 'now-5m', to: 'now' } }));
+});
