@@ -17,7 +17,7 @@ export type Prepared = {
   /** `data.range` of the viz spec. A viz spec that is not correct has none. */
   timeRange?: TimeRange;
   timeZone: string;
-  /** `panel.title` of the viz spec (`renderer.17`). A viz spec that is not correct has none. */
+  /** `panel.title` of the viz spec (`renderer.88`). A viz spec that is not correct has none. */
   title?: string;
 } & (
   | { kind: 'error'; error: RenderError }

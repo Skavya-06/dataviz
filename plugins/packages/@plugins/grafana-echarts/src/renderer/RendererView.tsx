@@ -26,6 +26,8 @@ import { type RefreshCause, type RefreshStatus } from './refresh';
 import { RendererErrorView } from './RendererErrorView';
 import { RendererTitle } from './RendererTitle';
 import { RendererToolbar } from './RendererToolbar';
+import { useBoxHeight } from './useBoxHeight';
+import { useHasChildNodes } from './useHasChildNodes';
 import { ChartResetTimeRangeButton } from './ChartResetTimeRangeButton';
 import { rootClassName } from './rootStyles';
 
@@ -51,7 +53,9 @@ interface Props {
     onPan: SpecPanelProps['onChangeTimeRange'];
     onZoomOut: () => void;
   };
-  /** The Refresh and time picker bar. Only when the App gives `onRefresh` (`refresh.1`). */
+  /** `toolbarStart` of the App, at the start of the toolbar (`renderer.81`). */
+  toolbarStart?: HTMLElement;
+  /** The Refresh and time picker controls. Only when the App gives `onRefresh` (`refresh.1`). */
   refresh?: {
     status: RefreshStatus;
     onRequest: (cause: RefreshCause) => void;
@@ -67,7 +71,7 @@ const renderDataIssue = (props: PanelDataErrorViewProps) => <RendererErrorView m
  * adds the tag search and the error view of Grafana (see `lib/grafana/GrafanaPanelServices.tsx`, which the Renderer
  * build replaces with `src/renderer/GrafanaPanelServices.tsx`). The notices are a badge in
  * the top-left corner, so they do not cover the notices of the panel in the top-right corner. `panel.title` is above
- * the chart, below the Refresh bar (`renderer.17`).
+ * the chart, below the Refresh bar (`renderer.88`).
  * https://github.com/grafana/grafana/blob/main/packages/grafana-ui/src/themes/ThemeContext.tsx
  */
 export const RendererView = ({
@@ -81,12 +85,17 @@ export const RendererView = ({
   onRenderError,
   onChartInit,
   timeNavigation,
+  toolbarStart,
   refresh,
 }: Props) => {
-  // `renderer.10`, `renderer.17`: the bar, the title and the chart together fill `el`.
+  // `renderer.79`, `renderer.82`: with no `onRefresh`, an empty element gives no bar.
+  const startHasChildNodes = useHasChildNodes(toolbarStart);
+  const hasToolbar = refresh !== undefined || startHasChildNodes;
+  const [toolbarHeight, toolbarRef] = useBoxHeight(TOOLBAR_HEIGHT_PX);
+  // `renderer.10`, `renderer.88`, `renderer.79`, `renderer.83`: the bar, the title and the chart together fill `el`.
   const chartHeight = Math.max(
     0,
-    height - (refresh ? TOOLBAR_HEIGHT_PX : 0) - (prepared.title !== undefined ? TITLE_HEIGHT_PX : 0)
+    height - (hasToolbar ? toolbarHeight : 0) - (prepared.title !== undefined ? TITLE_HEIGHT_PX : 0)
   );
   const padding = prepared.kind === 'chart' ? chartPadding(prepared.props.family) : 0;
   const rootClass = useMemo(() => rootClassName(prepared.theme), [prepared.theme]);
@@ -109,9 +118,11 @@ export const RendererView = ({
               {/* Before the chart, so its effect runs before the effect of the chart. */}
               <CommitSignal prepared={prepared} onCommit={onCommit} />
               <div className={rootClass} style={{ width, height }}>
-                {refresh && (
+                {hasToolbar && (
                   <RendererToolbar
-                    {...refresh}
+                    refresh={refresh}
+                    start={toolbarStart}
+                    barRef={toolbarRef}
                     onReset={timeNavigation?.onReset}
                     timeRange={prepared.timeRange}
                     timeZone={prepared.timeZone}

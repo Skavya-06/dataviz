@@ -40,10 +40,16 @@ for (const set of ['prometheus-line', 'smoke-geomap']) {
 // the states of the rule, with no icon request. The check finds only the icons of these states.
 const NARROW = { width: 480, height: 400 };
 for (const set of fixtureSets()) {
-  test(`${set}: no icon request with no onRefresh, and below 769 px wide`, async ({ page }) => {
+  test(`${set}: no icon request with no onRefresh, below 769 px wide, and with toolbarStart`, async ({ page }) => {
     // contract-rule: delivery.8
     // Below 769 px, the toolbar buttons of `@grafana/ui` show only their icon.
-    for (const options of [{ onRefresh: false }, { size: NARROW }]) {
+    const states = [
+      { onRefresh: false },
+      { size: NARROW },
+      { toolbarStart: true },
+      { toolbarStart: true, onRefresh: false },
+    ];
+    for (const options of states) {
       await page.unrouteAll();
       await draw(page, fixtureSpec(set), options);
       expect(await iconRequests(page), JSON.stringify(options)).toEqual([]);

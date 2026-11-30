@@ -1,6 +1,6 @@
 {
   "description": "The rules of the viz contract, by owner. A Renderer test or check names a rule in a comment `contract-rule: <id>`. contractCoverage.test.ts fails when a rule of `renderer` has none. The rules of `notRenderer` belong to the Source or the App, or do not apply to the Renderer. The rules of `pending` belong to the Renderer, but the Renderer does not obey them yet (docs/renderer.md, Differences from the contract). When a pending rule gets a test, move it to `renderer`. `contractVersion` must equal the version of the `@grafana/viz-contract` package, and the three lists together must equal the rule ids of its contract chapters (`pnpm run check:contract-rules`).",
-  "contractVersion": "1.11.0",
+  "contractVersion": "1.17.0",
   "pending": [
     "renderer.49",
     "renderer.50",
@@ -42,7 +42,7 @@
     "renderer.11",
     "renderer.12",
     "renderer.13",
-    "renderer.17",
+    "renderer.88",
     "renderer.30",
     "renderer.31",
     "renderer.32",
@@ -58,6 +58,14 @@
     "renderer.46",
     "renderer.47",
     "renderer.48",
+    "renderer.79",
+    "renderer.80",
+    "renderer.81",
+    "renderer.82",
+    "renderer.83",
+    "renderer.84",
+    "renderer.85",
+    "renderer.86",
     "state.1",
     "state.2",
     "state.3",
@@ -95,7 +103,8 @@
     "fixtures.10",
     "fixtures.12",
     "fixtures.13",
-    "fixtures.16"
+    "fixtures.16",
+    "delivery.31"
   ],
   "notRenderer": [
     "tool.1",
@@ -141,6 +150,7 @@
     "renderer.16",
     "renderer.64",
     "renderer.65",
+    "renderer.87",
     "state.14",
     "state.15",
     "state.16",
@@ -185,6 +195,7 @@
     "version.9",
     "version.10",
     "version.11",
-    "version.12"
+    "version.12",
+    "renderer.89"
   ]
 }

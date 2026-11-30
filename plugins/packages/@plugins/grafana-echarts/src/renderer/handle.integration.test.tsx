@@ -457,7 +457,7 @@ describe('the title', () => {
   /** The box of the chart: the last child of the root of the Renderer. */
   const chartBox = (el: HTMLElement) => (el.firstElementChild as HTMLElement).lastElementChild as HTMLElement;
 
-  // contract-rule: renderer.17
+  // contract-rule: renderer.88
   it('shows panel.title above the chart as text, also when the title has markup', async () => {
     const spec = fixtureSpec('title');
     expect(titleOf(spec)).toMatch(/<b>/);
@@ -470,7 +470,7 @@ describe('the title', () => {
     expect(heading.compareDocumentPosition(chartBox(el)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  // contract-rule: renderer.17
+  // contract-rule: renderer.88
   it('cuts a wide title with an ellipsis and shows the full title on hover', async () => {
     const spec = fixtureSpec('title');
     (spec.panel as { title: string }).title = 'A very long title '.repeat(20);
@@ -482,7 +482,7 @@ describe('the title', () => {
     expect(heading).toHaveAttribute('title', titleOf(spec));
   });
 
-  // contract-rule: renderer.17
+  // contract-rule: renderer.88
   it.each([
     ['without onRefresh', {}, 300 - TITLE_HEIGHT_PX],
     ['with onRefresh', { onRefresh: jest.fn() }, 300 - TOOLBAR_HEIGHT_PX - TITLE_HEIGHT_PX],
@@ -493,7 +493,7 @@ describe('the title', () => {
     expect(chartBox(el).style.height).toBe(`${height}px`);
   });
 
-  // contract-rule: renderer.17
+  // contract-rule: renderer.88
   it.each([
     ['no panel.title', undefined],
     ['an empty panel.title', ''],
@@ -504,5 +504,231 @@ describe('the title', () => {
     await waitForState(el, 'ready');
     expect(within(el).queryByRole('heading')).toBeNull();
     expect(chartBox(el).style.height).toBe('300px');
+  });
+});
+
+describe('the toolbar', () => {
+  // In the root of the Renderer, the box of the chart is after the bar and the title.
+  const chartBox = (el: HTMLElement) => (el.firstElementChild as HTMLElement).lastElementChild as HTMLElement;
+  const slotOf = (el: HTMLElement) => within(el).queryByTestId('renderer-toolbar-start');
+
+  /** An element of the App with one button, as `toolbarStart`. */
+  function appElement(): HTMLElement {
+    const start = document.createElement('div');
+    start.id = 'app-controls';
+    start.innerHTML = '<button type="button">Chart: Time series</button>';
+    return start;
+  }
+
+  // contract-rule: renderer.79
+  it('is above the title and the chart, and shows only with onRefresh or toolbarStart', async () => {
+    const neither = draw(fixtureSpec('title'));
+    await waitForState(neither.el, 'ready');
+    expect(slotOf(neither.el)).toBeNull();
+    expect(chartBox(neither.el).style.height).toBe(`${300 - TITLE_HEIGHT_PX}px`);
+
+    const start = appElement();
+    const { el } = draw(fixtureSpec('title'), { toolbarStart: start });
+    await waitForState(el, 'ready');
+    const heading = within(el).getByRole('heading', { level: 2 });
+    expect(start.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chartBox(el).style.height).toBe(`${300 - TOOLBAR_HEIGHT_PX - TITLE_HEIGHT_PX}px`);
+  });
+
+  // contract-rule: renderer.80
+  it.each(['no-data', 'error-invalid-spec'])('shows in the state of %s', async (set) => {
+    const start = appElement();
+    const { el } = draw(fixtureSpec(set), { toolbarStart: start });
+    await waitForState(el, set === 'no-data' ? 'no-data' : 'error');
+    expect(el.contains(start)).toBe(true);
+  });
+
+  // contract-rule: renderer.81
+  it('puts the element at the start, lets it give up width first, and keeps the time controls whole', async () => {
+    const start = appElement();
+    const { el } = draw(fixtureSpec('prometheus-line'), { toolbarStart: start, onRefresh: jest.fn() });
+    await waitForState(el, 'ready');
+    const refresh = within(el).getByRole('button', { name: /refresh/i });
+    expect(start.compareDocumentPosition(refresh) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(slotOf(el)).toHaveStyle({ flexShrink: '1', overflow: 'hidden' });
+    expect(getComputedStyle(slotOf(el)!).minWidth).toMatch(/^0(px)?$/);
+    expect(refresh.closest('fieldset')).toHaveStyle({ flexShrink: '0' });
+    expect(start.parentElement?.parentElement).toHaveStyle({ flexWrap: 'nowrap' });
+  });
+
+  // contract-rule: renderer.82
+  // contract-rule: delivery.31
+  it('takes no height with no onRefresh while the element is empty, and follows its children', async () => {
+    const start = document.createElement('div');
+    const { el } = draw(fixtureSpec('prometheus-line'), { toolbarStart: start });
+    await waitForState(el, 'ready');
+    expect(slotOf(el)).toBeNull();
+    expect(chartBox(el).style.height).toBe('300px');
+
+    act(() => start.appendChild(document.createElement('button')));
+    await waitFor(() => expect(el.contains(start)).toBe(true));
+    expect(chartBox(el).style.height).toBe(`${300 - TOOLBAR_HEIGHT_PX}px`);
+
+    act(() => start.replaceChildren());
+    await waitFor(() => expect(slotOf(el)).toBeNull());
+    expect(chartBox(el).style.height).toBe('300px');
+  });
+
+  // contract-rule: renderer.82
+  it('shows with onRefresh also while the element is empty', async () => {
+    const { el } = draw(fixtureSpec('prometheus-line'), {
+      toolbarStart: document.createElement('div'),
+      onRefresh: jest.fn(),
+    });
+    await waitForState(el, 'ready');
+    expect(slotOf(el)).toBeInTheDocument();
+  });
+
+  // contract-rule: renderer.83
+  // contract-rule: delivery.31
+  it('gives the chart the height that the bar leaves, also after the bar grows', async () => {
+    const start = appElement();
+    const { el } = draw(fixtureSpec('prometheus-line'), { toolbarStart: start });
+    await waitForState(el, 'ready');
+    expect(chartBox(el).style.height).toBe(`${300 - TOOLBAR_HEIGHT_PX}px`);
+
+    // jsdom has no layout, so the bar reports the height that its new content would give.
+    const bar = slotOf(el)!.parentElement!;
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this === bar ? ({ height: 64 } as DOMRect) : original.call(this);
+    });
+    resize();
+    expect(chartBox(el).style.height).toBe(`${300 - 64}px`);
+  });
+
+  // contract-rule: renderer.84
+  // contract-rule: delivery.31
+  it('moves an element from the document, does not change it, and shows the children that the App changes', async () => {
+    const start = appElement();
+    const elsewhere = document.createElement('section');
+    elsewhere.appendChild(start);
+    document.body.appendChild(elsewhere);
+    const { el } = draw(fixtureSpec('prometheus-line'), { toolbarStart: start });
+    await waitForState(el, 'ready');
+    expect(el.contains(start)).toBe(true);
+    expect(elsewhere.childNodes).toHaveLength(0);
+    expect(start.id).toBe('app-controls');
+    expect(start.attributes).toHaveLength(1);
+    act(() => {
+      start.innerHTML = '<button type="button">Chart: Bar chart</button>';
+    });
+    expect(within(el).getByRole('button', { name: 'Chart: Bar chart' })).toBeInTheDocument();
+  });
+
+  // contract-rule: renderer.85
+  // contract-rule: delivery.31
+  it('does not use a toolbarStart that is not an element, and writes the error', async () => {
+    const { el } = draw(fixtureSpec('prometheus-line'), { toolbarStart: 'controls' as unknown as HTMLElement });
+    await waitForState(el, 'ready');
+    expect(slotOf(el)).toBeNull();
+    expect(chartBox(el).style.height).toBe('300px');
+    expect(consoleError).toHaveBeenCalledWith('grafana-viz:', expect.any(TypeError));
+  });
+
+  // contract-rule: renderer.85
+  // contract-rule: delivery.31
+  it('takes a null toolbarStart as no element, with no error', async () => {
+    const { el } = draw(fixtureSpec('prometheus-line'), { toolbarStart: null });
+    await waitForState(el, 'ready');
+    expect(slotOf(el)).toBeNull();
+    expect(chartBox(el).style.height).toBe('300px');
+    expect(consoleError).not.toHaveBeenCalledWith('grafana-viz:', expect.anything());
+  });
+
+  // contract-rule: renderer.85
+  // contract-rule: delivery.31
+  it.each([
+    ['is el', (el: HTMLElement) => el],
+    ['contains el', (el: HTMLElement) => el.parentElement!],
+  ])('does not use a toolbarStart that %s, and writes the error', async (_, startOf) => {
+    const el = sizedElement();
+    const parent = document.createElement('div');
+    parent.appendChild(el);
+    document.body.appendChild(parent);
+    const start = startOf(el);
+    expect(() => draw(fixtureSpec('prometheus-line'), { toolbarStart: start }, el)).not.toThrow();
+    await waitForState(el, 'ready');
+    expect(slotOf(el)).toBeNull();
+    expect(chartBox(el).style.height).toBe('300px');
+    expect(consoleError).toHaveBeenCalledWith('grafana-viz:', expect.any(TypeError));
+    parent.remove();
+  });
+
+  // contract-rule: renderer.86
+  // contract-rule: delivery.31
+  it('takes the element out on destroy, with its children', async () => {
+    const start = appElement();
+    const { el, handle } = draw(fixtureSpec('prometheus-line'), { toolbarStart: start });
+    await waitForState(el, 'ready');
+    act(() => handle.destroy());
+    expect(start.parentNode).toBeNull();
+    expect(el.contains(start)).toBe(false);
+    expect(start.id).toBe('app-controls');
+    expect(start.attributes).toHaveLength(1);
+    expect(start.textContent).toBe('Chart: Time series');
+  });
+
+  // contract-rule: renderer.86
+  it('leaves the element in the toolbar of another handle on destroy', async () => {
+    const start = appElement();
+    const first = draw(fixtureSpec('prometheus-line'), { toolbarStart: start });
+    await waitForState(first.el, 'ready');
+    const second = draw(fixtureSpec('prometheus-line'), { toolbarStart: start });
+    await waitForState(second.el, 'ready');
+    expect(second.el.contains(start)).toBe(true);
+    act(() => first.handle.destroy());
+    expect(second.el.contains(start)).toBe(true);
+    expect(start.textContent).toBe('Chart: Time series');
+  });
+
+  // contract-rule: renderer.84
+  // contract-rule: delivery.31
+  it('keeps the element in the toolbar after update', async () => {
+    const start = appElement();
+    const { el, handle } = draw(fixtureSpec('prometheus-line'), { toolbarStart: start });
+    await waitForState(el, 'ready');
+    act(() => handle.update(fixtureSpec('no-data')));
+    await waitForState(el, 'no-data');
+    expect(slotOf(el)?.contains(start)).toBe(true);
+  });
+
+  // contract-rule: renderer.80
+  // contract-rule: delivery.31
+  it.each([
+    ['prometheus-line', 'ready'],
+    ['no-data', 'no-data'],
+    ['error-invalid-spec', 'error'],
+  ] as const)('shows the element, and Refresh with onRefresh, in the state of %s', async (set, state) => {
+    for (const onRefresh of [undefined, jest.fn()]) {
+      const start = appElement();
+      const { el } = draw(fixtureSpec(set), { toolbarStart: start, onRefresh });
+      await waitForState(el, state);
+      expect(slotOf(el)?.contains(start)).toBe(true);
+      const refresh = within(el).queryByRole('button', { name: /refresh/i });
+      expect(refresh !== null).toBe(onRefresh !== undefined);
+    }
+  });
+
+  // contract-rule: renderer.80
+  it('shows no time picker in the error state of a viz spec that is not valid', async () => {
+    const { el } = draw(fixtureSpec('error-invalid-spec'), { toolbarStart: appElement(), onRefresh: jest.fn() });
+    await waitForState(el, 'error');
+    expect(within(el).getByRole('button', { name: /refresh/i })).toBeInTheDocument();
+    expect(within(el).queryByTestId(/TimePicker Open Button/i)).toBeNull();
+  });
+
+  it('keeps the controls of the App enabled while a refresh is busy', async () => {
+    const start = appElement();
+    const { el } = draw(fixtureSpec('prometheus-line'), { toolbarStart: start, onRefresh: jest.fn() });
+    await waitForState(el, 'ready');
+    await userEvent.click(within(el).getByRole('button', { name: /refresh/i }));
+    expect(within(el).getByRole('button', { name: /refresh/i })).toBeDisabled();
+    expect(within(start).getByRole('button')).toBeEnabled();
   });
 });

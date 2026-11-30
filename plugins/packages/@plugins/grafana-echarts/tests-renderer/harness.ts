@@ -54,12 +54,14 @@ export interface HarnessOptions {
   /** `false`: the App gives no `onRefresh` to `render`. */
   onRefresh?: boolean;
   onMessage?: boolean;
+  /** The App gives `toolbarStart`, an element with one button. */
+  toolbarStart?: boolean;
 }
 
 /** The outer page: it records the messages of the iframe in `window.messages`. */
 export function harnessPage(
   spec: unknown,
-  { size = { width: 640, height: 400 }, onRefresh, onMessage }: HarnessOptions = {}
+  { size = { width: 640, height: 400 }, onRefresh, onMessage, toolbarStart }: HarnessOptions = {}
 ) {
   const inner = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${MCP_APPS_DEFAULT_CSP}">
@@ -67,7 +69,7 @@ export function harnessPage(
 <body><div id="root"></div>
 <script>${scriptText(PROBES)}</script>
 <script type="application/json" id="viz-spec">${scriptJson(spec)}</script>
-<script type="application/json" id="harness-options">${scriptJson({ onRefresh, onMessage })}</script>
+<script type="application/json" id="harness-options">${scriptJson({ onRefresh, onMessage, toolbarStart })}</script>
 <script>${scriptText(app())}</script></body></html>`;
   const srcdoc = inner.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   return `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0">

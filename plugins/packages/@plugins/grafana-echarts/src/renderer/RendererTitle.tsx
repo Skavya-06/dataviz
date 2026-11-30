@@ -10,7 +10,7 @@ interface Props {
 }
 
 /**
- * `panel.title` above the chart, as the panel header of Grafana shows it (`renderer.17`): an `h6` line, cut with `…`
+ * `panel.title` above the chart, as the panel header of Grafana shows it (`renderer.88`): an `h6` line, cut with `…`
  * when it is wider than `el`, and the full title in the `title` attribute for hover. React puts the title in a text
  * node, so markup in it shows as text.
  * https://github.com/grafana/grafana/blob/main/packages/grafana-ui/src/components/PanelChrome/PanelChrome.tsx
