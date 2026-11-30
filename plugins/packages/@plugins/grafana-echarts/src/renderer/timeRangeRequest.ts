@@ -1,4 +1,4 @@
-// The `RefreshRequest` of a time range pick (`refresh.3`), and the moves of the time picker buttons.
+// The `RefreshRequest` of a time range pick (`refresh.3`).
 import { type AbsoluteTimeRange, type TimeRange, isDateTime } from '@grafana/data';
 import { type RefreshCause } from './refresh';
 import { type SpecTimeRange } from './vizSpec';
