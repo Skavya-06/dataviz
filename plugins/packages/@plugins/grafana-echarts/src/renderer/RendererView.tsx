@@ -26,7 +26,6 @@ import { RendererTitle } from './RendererTitle';
 import { type RefreshOptions, RendererToolbar } from './RendererToolbar';
 import { useBoxHeight } from './useBoxHeight';
 import { useHasChildNodes } from './useHasChildNodes';
-import { ChartResetTimeRangeButton } from './ChartResetTimeRangeButton';
 import { rootClassName } from './rootStyles';
 
 interface Props {
@@ -47,7 +46,6 @@ interface Props {
   timeNavigation?: {
     localRange?: TimeRange;
     onChangeTimeRange: SpecPanelProps['onChangeTimeRange'];
-    onReset: () => void;
     onPan: SpecPanelProps['onChangeTimeRange'];
     onZoomOut: () => void;
   };
@@ -116,7 +114,6 @@ export const RendererView = ({
                     refresh={refresh}
                     start={toolbarStart}
                     barRef={toolbarRef}
-                    onReset={timeNavigation?.onReset}
                     timeRange={prepared.timeRange}
                     timeZone={prepared.timeZone}
                   />
@@ -152,7 +149,6 @@ export const RendererView = ({
                         </TooltipActionContext.Provider>
                       </TimeDragContext.Provider>
                       <ChartNotices notices={toChartNotices(prepared.notices)} corner="top-left" />
-                      {timeNavigation?.localRange && <ChartResetTimeRangeButton onClick={timeNavigation.onReset} />}
                     </ChartErrorBoundary>
                   )}
                 </div>

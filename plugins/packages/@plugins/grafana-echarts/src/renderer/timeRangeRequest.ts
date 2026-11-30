@@ -1,4 +1,4 @@
-// The `RefreshRequest` of a time range pick (`refresh.3`), and the moves of the time picker buttons.
+// The `RefreshRequest` of a time range pick (`refresh.3`).
 import { type AbsoluteTimeRange, type TimeRange, isDateTime } from '@grafana/data';
 import { type RefreshCause } from './refresh';
 import { type SpecTimeRange } from './vizSpec';
@@ -23,10 +23,4 @@ export function toRefreshRequest(range: TimeRange): TimeRangeCause {
 
 export function toAbsoluteTimeRange({ from, to }: TimeRange): AbsoluteTimeRange {
   return { from: from.valueOf(), to: to.valueOf() };
-}
-
-/** The back and forward buttons move the range by half its length, as Grafana does. */
-export function shiftTimeRange({ from, to }: AbsoluteTimeRange, direction: -1 | 1): AbsoluteTimeRange {
-  const step = ((to - from) / 2) * direction;
-  return { from: from + step, to: to + step };
 }

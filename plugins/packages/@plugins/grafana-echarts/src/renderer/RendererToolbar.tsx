@@ -8,14 +8,12 @@ import { RefreshButton } from './RefreshButton';
 import { type RefreshCause, type RefreshStatus } from './refresh';
 import { TimePicker } from './TimePicker';
 import { type TimeRangeCause } from './timeRangeRequest';
-import { ResetTimeRangeButton } from './ResetTimeRangeButton';
 import { ToolbarSlot } from './ToolbarSlot';
 
 export interface RefreshOptions {
   status: RefreshStatus;
   onRequest: (cause: RefreshCause) => void;
   onPick: (cause: TimeRangeCause) => void;
-  canReset: boolean;
 }
 
 interface Props {
@@ -28,7 +26,6 @@ interface Props {
   /** `data.range` of the viz spec. With no valid viz spec, there is no range and no time picker. */
   timeRange?: TimeRange;
   timeZone: TimeZone;
-  onReset?: () => void;
 }
 
 /**
@@ -37,7 +34,7 @@ interface Props {
  * `disabled` prop, so a disabled `fieldset` disables their buttons. The element of the App is not in the `fieldset`.
  * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/fieldset#disabled
  */
-export const RendererToolbar = ({ refresh, start, barRef, timeRange, timeZone, onReset }: Props) => {
+export const RendererToolbar = ({ refresh, start, barRef, timeRange, timeZone }: Props) => {
   const styles = useStyles2(getStyles);
   return (
     <div className={styles.bar} ref={barRef}>
@@ -47,12 +44,7 @@ export const RendererToolbar = ({ refresh, start, barRef, timeRange, timeZone, o
       </span>
       {refresh && (
         <fieldset className={styles.controls} disabled={refresh.status.busy} aria-busy={refresh.status.busy}>
-          {timeRange && (
-            <TimePicker value={timeRange} timeZone={timeZone} onRequest={refresh.onRequest} onPick={refresh.onPick} />
-          )}
-          {onReset && (timeRange || refresh.canReset) && (
-            <ResetTimeRangeButton disabled={!refresh.canReset} onClick={onReset} />
-          )}
+          {timeRange && <TimePicker value={timeRange} timeZone={timeZone} onPick={refresh.onPick} />}
           <RefreshButton busy={refresh.status.busy} onRequest={refresh.onRequest} />
         </fieldset>
       )}
