@@ -277,3 +277,28 @@ Four command docs cover this, in the order you'll need them:
 Its "What comes along with an import" section is the important part — a standalone repo bakes its identity into many files (lockfile, `packageManager`, `.npmrc`, renovate config, nested `.github/workflows`, `overrides`/`resolutions`, Vault paths, external project ids), and **almost none of them fail loudly** when they stop working.
 
 **Either way — external import or extraction from `grafana/grafana` core — read `plugin-metadata.md` before touching `src/plugin.json`.** That file ships in the published artifact and is user-facing in both the grafana.com catalog and Grafana's in-app plugin details page. Its failure mode is silent: `info.links` names are matched *server-side at grafana.com*, case-insensitively by substring, so a plausible-looking name like `Project site` or `Apache-2.0` maps to nothing and the link simply never appears. Where `documentation` should point differs by origin — a panel extracted from core keeps its docs in the core docs site, and the plugin directory name is often **not** the docs slug (`barchart` → `bar-chart`).
+
+### Bench test history
+
+CI exports individual Jest results through `.github/scripts/jest-bench-reporter.cjs`.
+The adapter writes the Playwright JSON schema supported by Bench v1.2.1; it does not
+run Playwright or change Jest assertions. Suite-load failures become failed test
+entries. Skipped tests remain skipped. The additional ECharts Node script checks
+still run, but are not part of the Jest report.
+
+Unit CI uses Turbo `--force` to collect fresh observations on every run. Local tests
+keep their cache behavior and only export reports when `BENCH_RESULTS_DIR` is set.
+No retries are added: the reports record pass/fail history across runs, rather than
+claiming that a passing test was retried and flaky.
+
+Unit and e2e jobs upload JSON artifacts even after test failures. A separate
+`bench-report.yml` job reads those artifacts without checking out repository code.
+The pinned Bench setup action obtains the shared `grafana-bench` Prometheus
+credentials through Vault; only reporting jobs receive `id-token: write`.
+Fork PRs run tests and upload artifacts but skip credentialed reporting.
+
+Reports use service `dataviz` and the tested commit SHA for service and suite
+versions. Unit suites are separated by package; e2e suites are separated by package
+and Grafana image/version so compatibility results are not mixed. Grafana version
+is also a run attribute. Test failures keep their original CI status, and reporting
+errors fail the separate reporting job.

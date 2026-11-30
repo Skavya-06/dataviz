@@ -50,6 +50,7 @@ jobs:
           shared-paths: |
             .github/workflows/plugin-ci.yml
             .github/workflows/plugin-e2e.yml
+            .github/workflows/bench-report.yml
             .github/scripts/find-module.sh
             .github/scripts/levitate-report.sh
             .github/scripts/levitate-verdict.sh
@@ -180,6 +181,7 @@ jobs:
     if: needs.discover.outputs.e2e != '[]'
     permissions:
       contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:

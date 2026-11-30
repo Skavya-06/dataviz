@@ -60,3 +60,11 @@ module.exports = {
   transformIgnorePatterns: [nodeModulesToTransform(grafanaESModules)],
   watchPathIgnorePatterns: ['<rootDir>/node_modules', '<rootDir>/dist'],
 };
+
+// CI exports individual test results for Bench history.
+if (process.env.BENCH_RESULTS_DIR) {
+  module.exports.reporters = [
+    ...(module.exports.reporters || ['default']),
+    require.resolve('../../../../.github/scripts/jest-bench-reporter.cjs'),
+  ];
+}

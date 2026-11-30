@@ -14,6 +14,7 @@
       "dependsOn": ["^transit"]
     },
     "test:ci": {
+      "passThroughEnv": ["BENCH_RESULTS_DIR"],
       "dependsOn": ["^transit"]
     },
     "clean": {},

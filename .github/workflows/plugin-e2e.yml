@@ -205,32 +205,21 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
 
-      # Dependencies and browsers are installed above; bench only runs and reports.
-      - name: Set up Grafana Bench
-        uses: grafana/grafana-bench/.github/actions/setup-grafana-bench@a7a70812cd7247a3494bb6466de1566dd34e385f # upstream-documented pin
-        with:
-          version: v1.2.1
-
-      - name: Run Playwright tests through Grafana Bench
+      - name: Run Playwright tests
         id: run-tests
         env:
           GRAFANA_URL: ${{ inputs.url }}
-          GRAFANA_VERSION: ${{ matrix.GRAFANA_IMAGE.VERSION }}
-          PKG: ${{ inputs.pkg }}
-        run: |
-          grafana-bench test \
-            --service grafana \
-            --service-url "$GRAFANA_URL" \
-            --service-version "$GRAFANA_VERSION" \
-            --test-runner playwright \
-            --test-type smoke \
-            --suite-path "$PWD" \
-            --suite-name "$PKG/e2e" \
-            --run-stage ci \
-            --report-output log \
-            --pw-prepare "true" \
-            --pw-execute "pnpm run e2e" \
-            --test-env "CI=true"
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/bench-e2e/playwright.json
+        run: pnpm run e2e --reporter=list,json
+
+      - name: Upload e2e test results
+        if: ${{ !cancelled() && steps.run-tests.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bench-${{ needs.build.outputs.artifact }}-${{ matrix.GRAFANA_IMAGE.NAME }}-${{ matrix.GRAFANA_IMAGE.VERSION }}
+          path: ${{ runner.temp }}/bench-e2e/*.json
+          if-no-files-found: error
+          retention-days: 5
 
       - name: Docker logs
         if: ${{ always() && steps.run-tests.outcome == 'failure' }}
@@ -243,3 +232,19 @@ jobs:
         env:
           COMPOSE_FILE: ${{ inputs.compose }}
         run: docker compose down
+
+  e2e-report:
+    needs: [resolve-versions, build, playwright-tests]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.resolve-versions.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        GRAFANA_IMAGE: ${{ fromJson(needs.resolve-versions.outputs.matrix) }}
+    uses: $/.github/workflows/bench-report.yml
+    with:
+      artifact: bench-${{ needs.build.outputs.artifact }}-${{ matrix.GRAFANA_IMAGE.NAME }}-${{ matrix.GRAFANA_IMAGE.VERSION }}
+      suite-prefix: dataviz/${{ inputs.pkg }}/e2e/${{ matrix.GRAFANA_IMAGE.NAME }}-${{ matrix.GRAFANA_IMAGE.VERSION }}
+      grafana-version: ${{ matrix.GRAFANA_IMAGE.VERSION }}

@@ -11,3 +11,11 @@ module.exports = {
   // @ver0/deep-equal are dependencies of @grafana/ui 13.
   transformIgnorePatterns: [nodeModulesToTransform([...grafanaESModules, '@react-hookz/web', '@ver0/deep-equal'])],
 };
+
+// CI exports individual test results for Bench history.
+if (process.env.BENCH_RESULTS_DIR) {
+  module.exports.reporters = [
+    ...(module.exports.reporters || ['default']),
+    require.resolve('../../../../.github/scripts/jest-bench-reporter.cjs'),
+  ];
+}
