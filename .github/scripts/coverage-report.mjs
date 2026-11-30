@@ -2,25 +2,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+// CI tooling dependencies live in the pnpm workspace.
+const { createCoverageSummary } = createRequire(new URL('../../plugins/package.json', import.meta.url))('istanbul-lib-coverage');
 
 export function aggregate(summaries) {
   if (summaries.length === 0) throw new Error('No coverage summaries found');
-  const summary = {};
-  for (const metric of ['lines', 'statements', 'functions', 'branches']) {
-    let total = 0;
-    let covered = 0;
-    for (const report of summaries) {
+  const summary = createCoverageSummary();
+  for (const report of summaries) {
+    for (const metric of ['lines', 'statements', 'functions', 'branches']) {
       const counts = report.total?.[metric];
       if (!counts || !Number.isFinite(counts.total) || !Number.isFinite(counts.covered) ||
           counts.total < 0 || counts.covered < 0 || counts.covered > counts.total) {
         throw new Error(`Invalid ${metric} coverage counts`);
       }
-      total += counts.total;
-      covered += counts.covered;
     }
-    summary[metric] = { total, covered, pct: total === 0 ? 100 : covered / total * 100 };
+    summary.merge(createCoverageSummary(report.total));
   }
-  return { summary };
+  return { summary: summary.toJSON() };
 }
 
 function main() {

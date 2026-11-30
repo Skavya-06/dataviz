@@ -316,8 +316,9 @@ not shell scripts, workflow YAML, or other non-JavaScript repository files.
 A missing package Jest configuration, missing report, or failing test fails the
 job instead of publishing partial coverage.
 
-The aggregate sums covered and total counts before calculating line, statement,
-function, and branch percentages. Raw package summaries and the aggregate are
+Jest's built-in `json-summary` reporter collects coverage. `istanbul-lib-coverage`
+merges package summaries and calculates line, statement, function, and branch
+percentages from combined counts. Raw package summaries and the aggregate are
 retained as artifacts for seven days. An isolated reporting job publishes the
 aggregate with service `dataviz`, suite `dataviz/coverage`, package
 `@grafana/dataviz`, and codeowner `@grafana/dataviz-squad` through Bench's
