@@ -8,7 +8,13 @@ import { orderedResults } from './results';
 import specVersions from './specVersions.json';
 import { type QueryResult, type SpecTimeRange, type VizSpec } from './vizSpec';
 
-export type ParseResult = { ok: true; spec: VizSpec } | { ok: false; error: RenderError };
+/**
+ * A failed parse keeps the time range and the time zone when the Renderer can read them, so the time picker shows
+ * (`renderer.80`). It has none for `invalid-spec` and `unsupported-spec-version`.
+ */
+export type ParseResult =
+  | { ok: true; spec: VizSpec }
+  | { ok: false; error: RenderError; time?: { range: VizSpec['data']['range']; timeZone: string } };
 
 /**
  * The viz spec versions that this Renderer supports. `index.ts` exports the same list, and
@@ -210,6 +216,7 @@ export function parseSpec(input: unknown): ParseResult {
     return fail('invalid-spec', { field: 'missing' in required ? required.missing : 'specVersion' });
   }
   const { specVersion, panel, data } = required;
+  const timeZone = typeof input.timeZone === 'string' && input.timeZone !== '' ? input.timeZone : 'browser';
 
   if (typeof specVersion !== 'number' || !SUPPORTED_SPEC_VERSIONS.includes(specVersion)) {
     return fail('unsupported-spec-version', { n: String(specVersion), list: SUPPORTED_SPEC_VERSIONS.join(', ') });
@@ -217,7 +224,10 @@ export function parseSpec(input: unknown): ParseResult {
 
   const { type } = panel;
   if (typeof type !== 'string' || !PANEL_IDS.includes(type)) {
-    return fail('unsupported-panel-type', { type: String(type), list: PANEL_IDS.join(', ') });
+    return {
+      ...fail('unsupported-panel-type', { type: String(type), list: PANEL_IDS.join(', ') }),
+      time: { range: data.range, timeZone },
+    };
   }
 
   const results = Object.fromEntries(
@@ -236,6 +246,7 @@ export function parseSpec(input: unknown): ParseResult {
           .map(([refId, result]) => errorMessage('all-queries-failed', { refId, error: result.error ?? '' }))
           .join('\n'),
       },
+      time: { range: data.range, timeZone },
     };
   }
 
@@ -254,7 +265,7 @@ export function parseSpec(input: unknown): ParseResult {
       notices: toNotices(input.notices),
       // `spec.14`: with no theme, the dark theme.
       theme: input.theme === 'light' ? 'light' : 'dark',
-      timeZone: typeof input.timeZone === 'string' && input.timeZone !== '' ? input.timeZone : 'browser',
+      timeZone,
     },
   };
 }

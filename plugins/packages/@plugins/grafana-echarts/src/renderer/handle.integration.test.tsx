@@ -683,6 +683,7 @@ describe('the toolbar', () => {
   });
 
   // contract-rule: renderer.86
+  // contract-rule: delivery.31
   it('leaves the element in the toolbar of another handle on destroy', async () => {
     const start = appElement();
     const first = draw(fixtureSpec('prometheus-line'), { toolbarStart: start });
@@ -712,6 +713,7 @@ describe('the toolbar', () => {
     ['prometheus-line', 'ready'],
     ['no-data', 'no-data'],
     ['error-invalid-spec', 'error'],
+    ['error-all-queries-failed', 'error'],
   ] as const)('shows the element, and Refresh with onRefresh, in the state of %s', async (set, state) => {
     for (const onRefresh of [undefined, jest.fn()]) {
       const start = appElement();
@@ -724,11 +726,17 @@ describe('the toolbar', () => {
   });
 
   // contract-rule: renderer.80
-  it('shows no time picker in the error state of a viz spec that is not valid', async () => {
-    const { el } = draw(fixtureSpec('error-invalid-spec'), { toolbarStart: appElement(), onRefresh: jest.fn() });
+  // contract-rule: delivery.31
+  it.each([
+    ['error-invalid-spec', false],
+    ['error-unsupported-spec-version', false],
+    ['error-unsupported-panel-type', true],
+    ['error-all-queries-failed', true],
+  ] as const)('in the error state of %s, shows the time picker: %s', async (set, shows) => {
+    const { el } = draw(fixtureSpec(set), { toolbarStart: appElement(), onRefresh: jest.fn() });
     await waitForState(el, 'error');
     expect(within(el).getByRole('button', { name: /refresh/i })).toBeInTheDocument();
-    expect(within(el).queryByTestId(/TimePicker Open Button/i)).toBeNull();
+    expect(within(el).queryByTestId(/TimePicker Open Button/i) !== null).toBe(shows);
   });
 
   it('keeps the controls of the App enabled while a refresh is busy', async () => {

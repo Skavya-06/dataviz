@@ -14,7 +14,7 @@ import { type LegendHook, preparePanel, type SpecPanelProps, themeOf } from './t
 
 export type Prepared = {
   theme: GrafanaTheme2;
-  /** `data.range` of the viz spec. A viz spec that is not correct has none. */
+  /** `data.range` of the viz spec. None with `invalid-spec` and `unsupported-spec-version` (`renderer.80`). */
   timeRange?: TimeRange;
   timeZone: string;
   /** `panel.title` of the viz spec (`renderer.88`). A viz spec that is not correct has none. */
@@ -31,7 +31,13 @@ export function prepare(input: unknown, legend?: LegendHook): Prepared {
     // `renderer.3`: the error also goes to the console. A spec that is not correct can still name its theme.
     console.error(LOG_PREFIX, parsed.error.message);
     const theme = themeOf(isObject(input) && input.theme === 'light' ? 'light' : 'dark');
-    return { kind: 'error', error: parsed.error, theme, timeZone: 'browser' };
+    return {
+      kind: 'error',
+      error: parsed.error,
+      theme,
+      timeRange: parsed.time && toTimeRange(parsed.time.range),
+      timeZone: parsed.time?.timeZone ?? 'browser',
+    };
   }
   const { spec } = parsed;
   const base = {
