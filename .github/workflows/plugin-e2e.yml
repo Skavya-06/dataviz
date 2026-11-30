@@ -246,5 +246,6 @@ jobs:
     uses: $/.github/workflows/bench-report.yml
     with:
       artifact: bench-${{ needs.build.outputs.artifact }}-${{ matrix.GRAFANA_IMAGE.NAME }}-${{ matrix.GRAFANA_IMAGE.VERSION }}
-      suite-prefix: dataviz/${{ inputs.pkg }}/e2e/${{ matrix.GRAFANA_IMAGE.NAME }}-${{ matrix.GRAFANA_IMAGE.VERSION }}
+      suite-prefix: dataviz/${{ inputs.pkg }}/e2e
       grafana-version: ${{ matrix.GRAFANA_IMAGE.VERSION }}
+      grafana-image: ${{ matrix.GRAFANA_IMAGE.NAME }}

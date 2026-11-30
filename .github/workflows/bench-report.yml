@@ -9,6 +9,9 @@ on:
       suite-prefix:
         required: true
         type: string
+      grafana-image:
+        default: ''
+        type: string
       grafana-version:
         default: ''
         type: string
@@ -33,6 +36,7 @@ jobs:
         env:
           SUITE_PREFIX: ${{ inputs.suite-prefix }}
           TESTED_SHA: ${{ github.sha }}
+          GRAFANA_IMAGE: ${{ inputs.grafana-image }}
           GRAFANA_VERSION: ${{ inputs.grafana-version }}
         run: |
           shopt -s nullglob
@@ -49,6 +53,7 @@ jobs:
               --service dataviz --service-version "$TESTED_SHA" --suite-revision "$TESTED_SHA" \
               --suite-name "$SUITE_PREFIX/$name" --run-stage ci \
               --run-attribute "grafana_version=$GRAFANA_VERSION" \
+              --run-attribute "grafana_image=$GRAFANA_IMAGE" \
               --prometheus-metrics "$report" || status=1
           done
           exit "$status"

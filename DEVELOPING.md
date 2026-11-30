@@ -287,9 +287,8 @@ credentials through Vault; only reporting jobs receive `id-token: write`.
 Fork PRs run tests and upload artifacts but skip credentialed reporting.
 
 Reports use service `dataviz` and the tested commit SHA for service and suite
-versions. E2e suites are separated by package
-and Grafana image/version so compatibility results are not mixed. Grafana version
-is also a run attribute. Test failures keep their original CI status, and reporting
+versions. E2e suite names stay stable per package across Grafana upgrades.
+Grafana version and image are run attributes for filtering compatibility results. Test failures keep their original CI status, and reporting
 errors fail the separate reporting job.
 
 ### Daily codeowner coverage
