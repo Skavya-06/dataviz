@@ -205,11 +205,32 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
 
-      - name: Run Playwright tests
+      # Dependencies and browsers are installed above; bench only runs and reports.
+      - name: Set up Grafana Bench
+        uses: grafana/grafana-bench/.github/actions/setup-grafana-bench@a7a70812cd7247a3494bb6466de1566dd34e385f # upstream-documented pin
+        with:
+          version: v1.2.1
+
+      - name: Run Playwright tests through Grafana Bench
         id: run-tests
         env:
           GRAFANA_URL: ${{ inputs.url }}
-        run: pnpm run e2e
+          GRAFANA_VERSION: ${{ matrix.GRAFANA_IMAGE.VERSION }}
+          PKG: ${{ inputs.pkg }}
+        run: |
+          grafana-bench test \
+            --service grafana \
+            --service-url "$GRAFANA_URL" \
+            --service-version "$GRAFANA_VERSION" \
+            --test-runner playwright \
+            --test-type smoke \
+            --suite-path "$PWD" \
+            --suite-name "$PKG/e2e" \
+            --run-stage ci \
+            --report-output log \
+            --pw-prepare "true" \
+            --pw-execute "pnpm run e2e" \
+            --test-env "CI=true"
 
       - name: Docker logs
         if: ${{ always() && steps.run-tests.outcome == 'failure' }}
