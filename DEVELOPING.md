@@ -302,3 +302,23 @@ versions. Unit suites are separated by package; e2e suites are separated by pack
 and Grafana image/version so compatibility results are not mixed. Grafana version
 is also a run attribute. Test failures keep their original CI status, and reporting
 errors fail the separate reporting job.
+
+### Daily codeowner coverage
+
+`daily-coverage.yml` runs at 06:23 UTC each day on the default branch and supports
+manual dispatch. It assigns all measured code to `@grafana/dataviz-squad` for this
+report, without consulting or changing GitHub CODEOWNERS rules.
+
+The job runs Jest with Babel coverage across every workspace package. It includes
+untested JavaScript and TypeScript under each package's `src/`; declarations,
+tests, test helpers, and mocks are excluded. This measures application source,
+not shell scripts, workflow YAML, or other non-JavaScript repository files.
+A missing package Jest configuration, missing report, or failing test fails the
+job instead of publishing partial coverage.
+
+The aggregate sums covered and total counts before calculating line, statement,
+function, and branch percentages. Raw package summaries and the aggregate are
+retained as artifacts for seven days. An isolated reporting job publishes the
+aggregate with service `dataviz`, suite `dataviz/coverage`, package
+`@grafana/dataviz`, and codeowner `@grafana/dataviz-squad` through Bench's
+`jscoverage` input. Scheduled reporting starts after the workflow merges.
