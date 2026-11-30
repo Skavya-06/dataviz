@@ -11,14 +11,13 @@ import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { computeState } from './computeState';
 import { LOG_PREFIX } from './log';
-import { readResetRange } from './parseSpec';
 import { errorMessage } from './messages';
 import { type Prepared, prepare } from './prepare';
 import { type RefreshCause, RefreshController } from './refresh';
 import { DEFAULT_HEIGHT_PX } from './registry';
 import { RendererView } from './RendererView';
 import { StateReporter } from './stateReporter';
-import { type TimeRangeCause, toAbsoluteTimeRange, toTimeRangeRequest } from './timeRangeRequest';
+import { toAbsoluteTimeRange, toTimeRangeRequest } from './timeRangeRequest';
 import { toTimeRange } from './toPanelData';
 import { type LegendHook } from './toPanelProps';
 
@@ -56,11 +55,9 @@ class Renderer {
   private signals = newSignals();
   private size: { width: number; height: number };
   private destroyed = false;
+  /** `toolbarStart`, if it is an element (`renderer.85`). */
+  private readonly toolbarStart: HTMLElement | undefined;
   private localRange: TimeRange | undefined;
-  private resetRange: TimeRangeCause | undefined;
-  private showingResetRange = true;
-  /** Only a pick or Reset can return the chart to the reset range (renderer.48). */
-  private refreshReturnsToResetRange = false;
 
   constructor(
     private readonly el: HTMLElement,
@@ -71,6 +68,7 @@ class Renderer {
     this.size = this.measure();
     this.root = createRoot(el);
     this.refresh = options?.onRefresh ? new RefreshController(options.onRefresh, () => this.draw()) : undefined;
+    this.toolbarStart = toolbarElement(el, options?.toolbarStart);
     // `renderer.10`: the chart fills `el`, also after a size change.
     // https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver
     this.resizeObserver = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(this.onResize);
@@ -87,14 +85,7 @@ class Renderer {
     this.spec = spec;
     this.localRange = undefined;
     this.prepared = prepare(spec, this.legendHook());
-    if (!this.resetRange) {
-      const initialRange = readResetRange(spec);
-      this.resetRange = initialRange && toTimeRangeRequest(initialRange);
-    }
-    if (this.refresh?.updated() && this.refreshReturnsToResetRange) {
-      this.showingResetRange = true;
-    }
-    this.refreshReturnsToResetRange = false;
+    this.refresh?.updated();
     this.draw();
   }
 
@@ -237,31 +228,11 @@ class Renderer {
     });
   };
 
-  private readonly onRefreshRequest = (cause: RefreshCause, action?: 'pick' | 'reset') => {
+  private readonly onRefreshRequest = (cause: RefreshCause) => {
     if (this.destroyed || !this.refresh || this.refresh.current.busy) {
       return;
     }
-    if (cause.cause === 'timeRange') {
-      this.showingResetRange = false;
-      if (action === 'pick') {
-        this.resetRange = cause;
-      }
-    }
-    this.refreshReturnsToResetRange = action !== undefined;
     this.refresh.request(cause);
-  };
-
-  private readonly onTimePickerPick = (cause: TimeRangeCause) => this.onRefreshRequest(cause, 'pick');
-
-  private readonly onReset = () => {
-    if (this.refresh) {
-      if (this.resetRange && !this.showingResetRange) {
-        this.onRefreshRequest(this.resetRange, 'reset');
-      }
-    } else if (this.localRange) {
-      this.localRange = undefined;
-      this.draw();
-    }
   };
 
   private readonly onChangeTimeRange = (range: AbsoluteTimeRange, action?: 'pan' | 'zoomOut') => {
@@ -312,6 +283,7 @@ class Renderer {
       <RendererView
         prepared={this.prepared}
         onMessage={this.options?.onMessage}
+        toolbarStart={this.toolbarStart}
         width={this.size.width}
         height={this.size.height}
         onViewShown={this.onViewShown}
@@ -322,7 +294,6 @@ class Renderer {
         timeNavigation={{
           localRange: this.localRange,
           onChangeTimeRange: this.onChangeTimeRange,
-          onReset: this.onReset,
           onPan: this.onPan,
           onZoomOut: this.onZoomOut,
         }}
@@ -331,14 +302,33 @@ class Renderer {
             ? {
                 status: this.refresh.current,
                 onRequest: this.onRefreshRequest,
-                onPick: this.onTimePickerPick,
-                canReset: this.resetRange !== undefined && !this.showingResetRange,
+                onPick: this.onRefreshRequest,
               }
             : undefined
         }
       />
     );
   }
+}
+
+/**
+ * `toolbarStart`, if the Renderer can use it (`renderer.85`). `null` and `undefined` mean no element, with no error.
+ * An element that is `el` or contains it cannot go into the toolbar: the DOM throws on that move.
+ * https://developer.mozilla.org/en-US/docs/Web/API/Node/appendChild#exceptions
+ */
+function toolbarElement(el: HTMLElement, start: unknown): HTMLElement | undefined {
+  if (start === undefined || start === null) {
+    return undefined;
+  }
+  if (!(start instanceof HTMLElement)) {
+    console.error(LOG_PREFIX, new TypeError('toolbarStart is not an HTMLElement'));
+    return undefined;
+  }
+  if (start.contains(el)) {
+    console.error(LOG_PREFIX, new TypeError('toolbarStart is el or contains el'));
+    return undefined;
+  }
+  return start;
 }
 
 /**

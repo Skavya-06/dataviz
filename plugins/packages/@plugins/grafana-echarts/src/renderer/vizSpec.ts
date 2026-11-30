@@ -18,7 +18,7 @@ export interface VizSpec {
   specVersion: number;
   panel: {
     type: string;
-    /** `panel.title`, shown above the chart (`renderer.17`). Not set when the spec has no title or an empty one. */
+    /** `panel.title`, shown above the chart (`renderer.88`). Not set when the spec has no title or an empty one. */
     title?: string;
     options: Record<string, unknown>;
     fieldConfig: FieldConfigSource;

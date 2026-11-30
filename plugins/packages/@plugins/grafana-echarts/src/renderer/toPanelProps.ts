@@ -17,7 +17,7 @@ import { isObject } from './parseSpec';
 import { type PanelEntry } from './panels';
 import { MAX_SERIES } from './registry';
 import { toSpecData } from './toPanelData';
-import { TRUNCATED_FAMILIES, truncateSeries } from './truncateSeries';
+import { TEXT_FIELD_FAMILIES, TRUNCATED_FAMILIES, truncateSeries } from './truncateSeries';
 import { type VizSpec } from './vizSpec';
 
 const themes = new Map<VizSpec['theme'], GrafanaTheme2>();
@@ -62,7 +62,7 @@ export type SpecPanelProps = Omit<PanelComponentProps, 'width' | 'height'>;
  * Then the field overrides are applied to the frames, as `VizPanel.applyFieldConfig` does in Grafana.
  * The panel gets no ad-hoc filter handler. `toSpecData` removes links and actions from the spec and frames. Only the
  * Renderer can add Ask in chat (`renderer.12`).
- * The Renderer supplies the handler for time range changes when it draws the panel (`renderer.43`).
+ * The Renderer supplies the handler for time range changes when it draws the panel (`renderer.74`).
  * https://github.com/grafana/grafana/blob/main/packages/grafana-data/src/panel/getPanelOptionsWithDefaults.ts
  * https://github.com/grafana/grafana/blob/main/packages/grafana-data/src/field/fieldOverrides.ts
  */
@@ -94,7 +94,9 @@ export function preparePanel(
   const multiValue = isMultiValueSeriesType(resolveSeriesType(options[seriesTypePath], data.series, entry.family));
   const cut =
     TRUNCATED_FAMILIES.has(entry.family) && !multiValue
-      ? truncateSeries(data.series, MAX_SERIES)
+      ? truncateSeries(data.series, MAX_SERIES, {
+          keepFramesWithNoNumberField: TEXT_FIELD_FAMILIES.has(entry.family),
+        })
       : { series: data.series, omitted: 0 };
   const series = applyFieldOverrides({
     data: cut.series,

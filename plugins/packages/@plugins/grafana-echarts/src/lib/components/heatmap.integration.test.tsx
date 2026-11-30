@@ -1,4 +1,15 @@
-import { cellHeights, cellRects, denseCellsFrame, largestCell, leRowsFrame, renderHeatmap } from 'test/heatmapCanvas';
+import {
+  axisLabelYs,
+  cellHeights,
+  cellRects,
+  denseCellsFrame,
+  largestCell,
+  leRowsFrame,
+  manyLeRowsFrame,
+  renderHeatmap,
+  sparseCellsFrame,
+  wideSparseCellsFrame,
+} from 'test/heatmapCanvas';
 
 // Heatmap core-parity claims, stated as counts and as differences between two
 // renders. No baselines here: the drawn geometry is pinned next door in
@@ -22,6 +33,15 @@ describe('heatmap Y bucket scale for le rows', () => {
     });
     expect(cellHeights(cellRects(seriesEvents))).toHaveLength(1);
   });
+
+  // ECharts reports an option that needs a feature that is not registered, such as axis `breaks` (#180).
+  it('logs no ECharts AxisBreak error for the bucket axis', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    await renderHeatmap([leRowsFrame]);
+    const messages = consoleError.mock.calls.map((args) => args.join(' '));
+    consoleError.mockRestore();
+    expect(messages.filter((message) => message.includes('AxisBreak'))).toEqual([]);
+  });
 });
 
 describe('heatmap dense cells (calculate from data output)', () => {
@@ -33,6 +53,30 @@ describe('heatmap dense cells (calculate from data output)', () => {
   it('draws doubling buckets at one height on a log2 axis', async () => {
     const { seriesEvents } = await renderHeatmap([denseCellsFrame(2)]);
     expect(cellHeights(cellRects(seriesEvents))).toHaveLength(1);
+  });
+});
+
+describe('heatmap sparse cells (Prometheus native histogram)', () => {
+  it('draws doubling buckets at one height by default (core log 2)', async () => {
+    const { seriesEvents } = await renderHeatmap([sparseCellsFrame()]);
+    const rects = cellRects(seriesEvents);
+    expect(rects).toHaveLength(12);
+    expect(cellHeights(rects)).toHaveLength(1);
+  });
+
+  it('draws doubling buckets at growing heights on a linear Y bucket scale', async () => {
+    const { seriesEvents } = await renderHeatmap([sparseCellsFrame()], {
+      rowsFrame: { yBucketScale: { type: 'linear' } },
+    });
+    expect(cellHeights(cellRects(seriesEvents)).length).toBeGreaterThan(1);
+  });
+
+  it('keeps the log scale with a zero bucket, and draws only the buckets above 0', async () => {
+    const { seriesEvents } = await renderHeatmap([sparseCellsFrame(true)]);
+    const rects = cellRects(seriesEvents);
+    // Four of the six buckets in each of the three columns, as in core.
+    expect(rects).toHaveLength(12);
+    expect(cellHeights(rects)).toHaveLength(1);
   });
 });
 
@@ -93,6 +137,62 @@ describe('heatmap colors', () => {
     const wide = new Set(await fills({ min: 0, max: 1000 }));
     const data = new Set(await fills());
     expect(wide.size).toBeLessThan(data.size);
+  });
+});
+
+describe('heatmap log Y axis ticks', () => {
+  // The largest difference between two label gaps, in pixels. Equal steps on a log axis give 0 or 1.
+  const gapSpread = (drawn: ReturnType<typeof axisLabelYs>) => {
+    const gaps = drawn.slice(1).map((label, i) => label.y - drawn[i].y);
+    return Math.max(...gaps) - Math.min(...gaps);
+  };
+
+  it('draws the labels of a sparse frame at an equal distance on the default log 2 scale', async () => {
+    const { axisEvents } = await renderHeatmap([wideSparseCellsFrame()]);
+    const drawn = axisLabelYs(axisEvents);
+    // 17 magnitudes in a 300 px panel: a label for each third power of 2, from 2^0 down to 2^-15.
+    expect(drawn).toHaveLength(6);
+    expect(drawn[0].text).toBe('1');
+    expect(gapSpread(drawn)).toBeLessThanOrEqual(1);
+  });
+
+  it('draws the labels of a sparse frame at an equal distance on a log 10 scale', async () => {
+    const { axisEvents } = await renderHeatmap([wideSparseCellsFrame()], {
+      rowsFrame: { yBucketScale: { type: 'log', log: 10 } },
+    });
+    const drawn = axisLabelYs(axisEvents);
+    // 2^-15 to 4 goes out to 10^-5 and 10: a label for each of the 7 powers of 10.
+    expect(drawn.map((label) => label.text)).toEqual([
+      '10',
+      '1',
+      '0.100',
+      '0.0100',
+      '0.00100',
+      '0.000100',
+      '0.0000100',
+    ]);
+    expect(gapSpread(drawn)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('heatmap Y labels with more buckets than the labels that fit', () => {
+  // 60 buckets have 61 bounds. The plot is too short for 61 lines of 12 px text.
+  const FONT_SIZE = 12;
+  const labels = async (options?: Parameters<typeof renderHeatmap>[1]) =>
+    axisLabelYs((await renderHeatmap([manyLeRowsFrame()], options)).axisEvents);
+  const gaps = (drawn: Awaited<ReturnType<typeof labels>>) => drawn.slice(1).map((label, i) => label.y - drawn[i].y);
+
+  it.each([
+    ['Auto', undefined],
+    ['Linear', { rowsFrame: { yBucketScale: { type: 'linear' as const } } }],
+  ])('does not draw labels that overlap on the %s scale', async (_name, options) => {
+    const drawn = await labels(options);
+    expect(drawn.length).toBeGreaterThan(2);
+    expect(drawn.length).toBeLessThan(61);
+    expect(Math.min(...gaps(drawn))).toBeGreaterThanOrEqual(FONT_SIZE);
+    // The axis keeps its two bounds.
+    expect(drawn[0].text).toBe('+Inf');
+    expect(drawn[drawn.length - 1].text).toBe('0');
   });
 });
 

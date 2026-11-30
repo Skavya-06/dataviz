@@ -8,36 +8,46 @@ import { RefreshButton } from './RefreshButton';
 import { type RefreshCause, type RefreshStatus } from './refresh';
 import { TimePicker } from './TimePicker';
 import { type TimeRangeCause } from './timeRangeRequest';
-import { ResetTimeRangeButton } from './ResetTimeRangeButton';
+import { ToolbarSlot } from './ToolbarSlot';
+
+export interface RefreshOptions {
+  status: RefreshStatus;
+  onRequest: (cause: RefreshCause) => void;
+  onPick: (cause: TimeRangeCause) => void;
+}
 
 interface Props {
-  status: RefreshStatus;
+  /** The Refresh and time picker controls. Only when the App gives `onRefresh` (`refresh.1`). */
+  refresh?: RefreshOptions;
+  /** `toolbarStart` of the App (`renderer.81`). */
+  start?: HTMLElement;
+  /** The box of the bar, so the view can measure its height (`renderer.83`). */
+  barRef?: (node: HTMLElement | null) => void;
   /** `data.range` of the viz spec. With no valid viz spec, there is no range and no time picker. */
   timeRange?: TimeRange;
   timeZone: TimeZone;
-  onRequest: (cause: RefreshCause) => void;
-  onPick: (cause: TimeRangeCause) => void;
-  onReset?: () => void;
-  canReset: boolean;
 }
 
 /**
- * The bar with the time picker and the Refresh button (`refresh.1`). While a refresh is busy, both are disabled
- * (`refresh.4`): the pickers have no `disabled` prop, so a disabled `fieldset` disables their buttons.
+ * The bar above the title and the chart (`renderer.79`): the element of the App at the start (`renderer.81`), then the
+ * time picker and the Refresh button (`refresh.1`). While a refresh is busy, the controls are disabled (`refresh.4`): the pickers have no
+ * `disabled` prop, so a disabled `fieldset` disables their buttons. The element of the App is not in the `fieldset`.
  * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/fieldset#disabled
  */
-export const RendererToolbar = ({ status, timeRange, timeZone, onRequest, onPick, onReset, canReset }: Props) => {
+export const RendererToolbar = ({ refresh, start, barRef, timeRange, timeZone }: Props) => {
   const styles = useStyles2(getStyles);
   return (
-    <div className={styles.bar}>
-      <span className={styles.message} role="status" title={status.message}>
-        {status.message}
+    <div className={styles.bar} ref={barRef}>
+      {start && <ToolbarSlot element={start} />}
+      <span className={styles.message} role="status" title={refresh?.status.message}>
+        {refresh?.status.message}
       </span>
-      <fieldset className={styles.controls} disabled={status.busy} aria-busy={status.busy}>
-        {timeRange && <TimePicker value={timeRange} timeZone={timeZone} onRequest={onRequest} onPick={onPick} />}
-        {onReset && (timeRange || canReset) && <ResetTimeRangeButton disabled={!canReset} onClick={onReset} />}
-        <RefreshButton busy={status.busy} onRequest={onRequest} />
-      </fieldset>
+      {refresh && (
+        <fieldset className={styles.controls} disabled={refresh.status.busy} aria-busy={refresh.status.busy}>
+          {timeRange && <TimePicker value={timeRange} timeZone={timeZone} onPick={refresh.onPick} />}
+          <RefreshButton busy={refresh.status.busy} onRequest={refresh.onRequest} />
+        </fieldset>
+      )}
     </div>
   );
 };
@@ -47,11 +57,15 @@ const getStyles = (theme: GrafanaTheme2) => ({
     display: 'flex',
     alignItems: 'center',
     gap: theme.spacing(1),
-    height: TOOLBAR_HEIGHT_PX,
+    // `renderer.83`: as high as its content. One row (`renderer.81`).
+    minHeight: TOOLBAR_HEIGHT_PX,
+    flexWrap: 'nowrap',
     padding: theme.spacing(0, 0.5),
   }),
+  // `1 1 auto`: the message starts at the width of its text, and gives up width with the element of the App, so a
+  // wide element does not hide `refresh-failed` or `refresh-timeout`.
   message: css({
-    flex: 1,
+    flex: '1 1 auto',
     minWidth: 0,
     overflow: 'hidden',
     textOverflow: 'ellipsis',

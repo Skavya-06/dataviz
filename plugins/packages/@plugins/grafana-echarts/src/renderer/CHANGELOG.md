@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.11.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.10.0...grafana-echarts-renderer/v0.11.0) (2026-11-30)
+
+
+### 🎉 Features
+
+* **renderer:** show the toolbarStart element of the App in the toolbar ([90b903d](https://github.com/grafana/dataviz/commit/90b903d20f55bb1e66534990e0c6eb8055ae8af4))
+
+
+### 🐛 Bug Fixes
+
+* **renderer:** a wide App element does not hide the refresh message, and the sandbox checks the toolbar layout ([60cd3bd](https://github.com/grafana/dataviz/commit/60cd3bd2a7971f9c8f2480faff97fd09cb06018d))
+* **renderer:** show the time picker with each error that has a readable time range (renderer.80, delivery.31) ([32e992a](https://github.com/grafana/dataviz/commit/32e992a11089c72b1af98059507195f3b44a47e3))
+* **renderer:** type the failed parse that keeps the time range ([463340c](https://github.com/grafana/dataviz/commit/463340c97d2cfa30a747f3f49872ffec5a0ea9e4))
+
+## [0.10.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.9.0...grafana-echarts-renderer/v0.10.0) (2026-11-30)
+
+
+### 🎉 Features
+
+* **echarts:** Renderer draws the stat panel ([#257](https://github.com/grafana/dataviz/issues/257)) ([#324](https://github.com/grafana/dataviz/issues/324)) ([14011d8](https://github.com/grafana/dataviz/commit/14011d8f50909d54c3cb0b92cedc804e2e764f95))
+
+## [0.9.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.8.0...grafana-echarts-renderer/v0.9.0) (2026-11-30)
+
+
+### 🎉 Features
+
+* **ECharts:** Cartesian gradient modes ([#318](https://github.com/grafana/dataviz/issues/318)) ([c4f068d](https://github.com/grafana/dataviz/commit/c4f068d124c2b179f623d3823a5993e0b10991d5))
+
+
+### 🐛 Bug Fixes
+
+* **echarts:** remove axis breaks from the binned heatmap bucket axis ([#180](https://github.com/grafana/dataviz/issues/180)) ([#312](https://github.com/grafana/dataviz/issues/312)) ([21cf47b](https://github.com/grafana/dataviz/commit/21cf47bba4527517f5345cadc0f0f6fd218a3799))
+* **geo:** guard non-string config.src in getLayerSrc ([#334](https://github.com/grafana/dataviz/issues/334)) ([987dc0c](https://github.com/grafana/dataviz/commit/987dc0c4a07ef68206d5a7ccefb7396715bbd3fb))
+* **relation:** graph moving when layout not changing, missing force layout tests ([3208b53](https://github.com/grafana/dataviz/commit/3208b53193a8b31f5344d34cb7215d8b074a9378))
+
+## [0.8.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.7.1...grafana-echarts-renderer/v0.8.0) (2026-11-24)
+
+
+### 🎉 Features
+
+* **echarts:** add Fill below to for cartesian line series ([#121](https://github.com/grafana/dataviz/issues/121)) ([#317](https://github.com/grafana/dataviz/issues/317)) ([f628dee](https://github.com/grafana/dataviz/commit/f628deeb80667f48163033255578b7406bd224d3))
+
+
+### 🐛 Bug Fixes
+
+* **echarts:** draw sparse heatmap-cells frames on a log 2 Y axis ([#304](https://github.com/grafana/dataviz/issues/304)) ([#315](https://github.com/grafana/dataviz/issues/315)) ([d27a636](https://github.com/grafana/dataviz/commit/d27a6364cd323973154baf232152e4c2678af157))
+
+## [0.7.1](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.7.0...grafana-echarts-renderer/v0.7.1) (2026-11-24)
+
+
+### 🐛 Bug Fixes
+
+* **echarts:** hide heatmap bucket axis labels that overlap ([#305](https://github.com/grafana/dataviz/issues/305)) ([#313](https://github.com/grafana/dataviz/issues/313)) ([865ccbf](https://github.com/grafana/dataviz/commit/865ccbf410c07372dfd0b62178c09cd68be6aefb))
+* **echarts:** keep core Heatmap options on a change ([#314](https://github.com/grafana/dataviz/issues/314)) ([1af7515](https://github.com/grafana/dataviz/commit/1af7515bab375bf6056b1e1f548fbe47bdc28531))
+
 ## [0.7.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.6.0...grafana-echarts-renderer/v0.7.0) (2026-11-19)
 
 

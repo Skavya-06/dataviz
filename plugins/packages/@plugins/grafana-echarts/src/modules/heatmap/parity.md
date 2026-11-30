@@ -25,7 +25,7 @@ can be styled; those options are meaningless for the heatmap cells themselves.
 | Calculate from data + bucket calculation (`calculate`, `calculation`) | Core's own `heatmap` transformer from the host registry ([calculate.ts](../../lib/grafana/heatmap/calculate.ts)). Absent in the standalone renderer, which draws the raw rows.                         | Supported                 |
 | Y axis: unit, decimals, min, max, reverse (`yAxis.*`)                 | Same paths. A log range snaps out to whole magnitudes, as in core.                                                                                                                                     | Supported                 |
 | Y axis: placement, width, label                                       | none                                                                                                                                                                                                   | Not supported             |
-| Y bucket scale for rows (`rowsFrame.yBucketScale`)                    | Auto (equal-height `le` rows, the default), Linear, Log                                                                                                                                                | Supported                 |
+| Y bucket scale (`rowsFrame.yBucketScale`)                             | Auto (equal-height `le` rows; log 2 for sparse cells), Linear, Log. A sparse log axis starts at the smallest lower bound above 0. A dense `heatmap-cells` frame keeps its own scale.                   | Supported                 |
 | Y axis: tick alignment (`rowsFrame.layout`)                           | none                                                                                                                                                                                                   | Not supported             |
 | Colors: mode (Scheme/Opacity), fill, scale, exponent (`color.*`)      | Same paths. As in core, scale and exponent apply to opacity mode only.                                                                                                                                 | Supported                 |
 | Colors: steps, reverse                                                | none                                                                                                                                                                                                   | Not supported             |
@@ -34,7 +34,8 @@ can be styled; those options are meaningless for the heatmap cells themselves.
 | Cell display: cell gap, hide cells le/ge (`cellGap`, `filterValues`)  | Same paths and defaults (1px, hide `<= 1e-9`)                                                                                                                                                          | Supported                 |
 | Cell display: value name, cell unit/decimals                          | none                                                                                                                                                                                                   | Not supported             |
 | Tooltip mode (Single/All/Hidden)                                      | `tooltip.mode`                                                                                                                                                                                         | Supported                 |
-| Tooltip: histogram, color scale, max width/height                     | none                                                                                                                                                                                                   | Not supported             |
+| Tooltip: histogram, color scale                                       | none                                                                                                                                                                                                   | Not supported             |
+| Tooltip: max width/height (`tooltip.maxWidth`, `tooltip.maxHeight`)   | Same paths                                                                                                                                                                                             | Supported                 |
 | Legend (`legend.show`)                                                | Grafana legend via `addLegendOptions` (governs the cartesian **overlay** series, not the cells); interactive show/hide (via `hideSeriesFrom`) + color (via `byName`) persist as field-config overrides | Partial / different scope |
 | Exemplars color                                                       | none                                                                                                                                                                                                   | Not supported             |
 | Annotations                                                           | none                                                                                                                                                                                                   | Not supported             |
@@ -42,10 +43,32 @@ can be styled; those options are meaningless for the heatmap cells themselves.
 | —                                                                     | `heatmapColorScale.placement` (Right/Bottom/None visualMap)                                                                                                                                            | ECharts-only              |
 | —                                                                     | per-field `seriesType` cartesian overlay                                                                                                                                                               | ECharts-only              |
 
-The supported core options use core's own option paths, so the options of a
-panel switched from core Grafana's heatmap stay. The comparison dashboards are
-`provisioning/dashboards/heatmap-core-parity-*.json` (TestData) and
-`lgtm/provisioning/dashboards/heatmap-core-parity-prometheus.json` (Prometheus).
+The zero bucket of a Prometheus native histogram goes from `-zt` to `zt`. The zero threshold `zt` is 2^-128 by default.
+On a log axis, this bucket ends at or below the bottom of the axis, so its count is not drawn. Core does the same.
+With more than one sparse frame, the frames share one axis bottom. Core draws only the first `heatmap-cells` frame.
+
+The comparison dashboards are `provisioning/dashboards/heatmap-core-parity-*.json` (TestData).
+
+## Change from core Heatmap
+
+Grafana does not keep the options of the previous panel type in a type change. The panel change handler
+([panelChange.ts](./panelChange.ts)) copies the options of a core Heatmap panel as follows. It keeps each other
+option that the panel has at that time, for example the `heatmapLayout` of a suggestion. The mapping is the
+adapter ([panelChange/heatmap.ts](../../lib/grafana/panelChange/heatmap.ts)). The status of each setting is in
+[capabilities/heatmap.json](../../lib/grafana/panelChange/capabilities/heatmap.json).
+
+| Core option                                                                 | ECharts option                | Decision                                                                                                                                                                    |
+| --------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `calculate`, `calculation`, `cellGap`, `filterValues.le`, `filterValues.ge` | Same path                     | Copied                                                                                                                                                                      |
+| `yAxis.unit`, `yAxis.decimals`, `yAxis.min`, `yAxis.max`, `yAxis.reverse`   | Same path                     | Copied                                                                                                                                                                      |
+| `color.mode`, `color.fill`, `color.scale`, `color.exponent`                 | Same path                     | Copied                                                                                                                                                                      |
+| `color.min`, `color.max`                                                    | Same path                     | Copied                                                                                                                                                                      |
+| `rowsFrame.yBucketScale`                                                    | Same path                     | Copied                                                                                                                                                                      |
+| `tooltip.mode`, `tooltip.maxWidth`, `tooltip.maxHeight`                     | Same path                     | Copied                                                                                                                                                                      |
+| `color.scheme`                                                              | `heatmapColorScheme`          | `Spectral`, `Turbo`, `Blues` and `Magma` are copied in lower case. Each other scheme has no ECharts gradient, so the panel uses its default.                                |
+| `legend.show`, `legend.placement`                                           | `heatmapColorScale.placement` | The core legend is the color scale. With `show: false`, the result is `none`. With `show: true`, the result is the core placement: `right`, or `bottom` (the core default). |
+| `legend` (other keys)                                                       | `legend`                      | Not copied. The Grafana legend of this panel is for the overlay series only.                                                                                                |
+| Each option with the status "Not supported" in the table above              | none                          | Not copied                                                                                                                                                                  |
 
 ## Standard (field-config) options
 

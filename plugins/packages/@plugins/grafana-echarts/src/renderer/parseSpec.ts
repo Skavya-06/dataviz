@@ -6,9 +6,15 @@ import { errorMessage } from './messages';
 import { PANEL_IDS, type SpecErrorCode } from './registry';
 import { orderedResults } from './results';
 import specVersions from './specVersions.json';
-import { type QueryResult, type SpecTimeRange, type VizSpec } from './vizSpec';
+import { type QueryResult, type VizSpec } from './vizSpec';
 
-export type ParseResult = { ok: true; spec: VizSpec } | { ok: false; error: RenderError };
+/**
+ * A failed parse keeps the time range and the time zone when the Renderer can read them, so the time picker shows
+ * (`renderer.80`). It has none for `invalid-spec` and `unsupported-spec-version`.
+ */
+export type ParseResult =
+  | { ok: true; spec: VizSpec }
+  | { ok: false; error: RenderError; time?: { range: VizSpec['data']['range']; timeZone: string } };
 
 /**
  * The viz spec versions that this Renderer supports. `index.ts` exports the same list, and
@@ -160,31 +166,6 @@ function toFieldConfig(value: unknown): FieldConfigSource {
   };
 }
 
-function readTimeRange(value: unknown): SpecTimeRange | undefined {
-  if (!isObject(value)) {
-    return undefined;
-  }
-  const { from, to } = value;
-  const isBound = (bound: unknown): bound is string | number =>
-    typeof bound === 'string' || (typeof bound === 'number' && Number.isInteger(bound));
-  return isBound(from) && isBound(to) ? { from, to } : undefined;
-}
-
-export function readResetRange(input: unknown): SpecTimeRange | undefined {
-  if (!isObject(input)) {
-    return undefined;
-  }
-  const requested = readTimeRange(input.timeRange);
-  if (requested) {
-    return requested;
-  }
-  const range = isObject(input.data) ? input.data.range : undefined;
-  if (isObject(range) && typeof range.from === 'number' && typeof range.to === 'number') {
-    return { from: range.from, to: range.to };
-  }
-  return undefined;
-}
-
 const toNotices = (value: unknown): Notice[] =>
   Array.isArray(value)
     ? value
@@ -199,7 +180,7 @@ const toTargetRefIds = (value: unknown): string[] =>
     ? value.filter(isObject).flatMap((target) => (typeof target.refId === 'string' ? [target.refId] : []))
     : [];
 
-const fail = (code: SpecErrorCode, values: Record<string, string>): ParseResult => ({
+const fail = (code: SpecErrorCode, values: Record<string, string>): Extract<ParseResult, { ok: false }> => ({
   ok: false,
   error: { code, message: errorMessage(code, values) },
 });
@@ -210,6 +191,7 @@ export function parseSpec(input: unknown): ParseResult {
     return fail('invalid-spec', { field: 'missing' in required ? required.missing : 'specVersion' });
   }
   const { specVersion, panel, data } = required;
+  const timeZone = typeof input.timeZone === 'string' && input.timeZone !== '' ? input.timeZone : 'browser';
 
   if (typeof specVersion !== 'number' || !SUPPORTED_SPEC_VERSIONS.includes(specVersion)) {
     return fail('unsupported-spec-version', { n: String(specVersion), list: SUPPORTED_SPEC_VERSIONS.join(', ') });
@@ -217,7 +199,10 @@ export function parseSpec(input: unknown): ParseResult {
 
   const { type } = panel;
   if (typeof type !== 'string' || !PANEL_IDS.includes(type)) {
-    return fail('unsupported-panel-type', { type: String(type), list: PANEL_IDS.join(', ') });
+    return {
+      ...fail('unsupported-panel-type', { type: String(type), list: PANEL_IDS.join(', ') }),
+      time: { range: data.range, timeZone },
+    };
   }
 
   const results = Object.fromEntries(
@@ -236,6 +221,7 @@ export function parseSpec(input: unknown): ParseResult {
           .map(([refId, result]) => errorMessage('all-queries-failed', { refId, error: result.error ?? '' }))
           .join('\n'),
       },
+      time: { range: data.range, timeZone },
     };
   }
 
@@ -254,7 +240,7 @@ export function parseSpec(input: unknown): ParseResult {
       notices: toNotices(input.notices),
       // `spec.14`: with no theme, the dark theme.
       theme: input.theme === 'light' ? 'light' : 'dark',
-      timeZone: typeof input.timeZone === 'string' && input.timeZone !== '' ? input.timeZone : 'browser',
+      timeZone,
     },
   };
 }
