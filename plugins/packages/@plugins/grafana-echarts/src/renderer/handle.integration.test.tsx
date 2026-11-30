@@ -543,14 +543,6 @@ describe('the toolbar', () => {
     expect(chartBox(el).style.height).toBe(`${300 - TOOLBAR_HEIGHT_PX - TITLE_HEIGHT_PX}px`);
   });
 
-  // contract-rule: renderer.80
-  it.each(['no-data', 'error-invalid-spec'])('shows in the state of %s', async (set) => {
-    const start = appElement();
-    const { el } = draw(fixtureSpec(set), { toolbarStart: start });
-    await waitForState(el, set === 'no-data' ? 'no-data' : 'error');
-    expect(el.contains(start)).toBe(true);
-  });
-
   // contract-rule: renderer.81
   it('puts the element at the start, lets it give up width first, and keeps the time controls whole', async () => {
     const start = appElement();

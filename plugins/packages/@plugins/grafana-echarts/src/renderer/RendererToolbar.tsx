@@ -11,7 +11,7 @@ import { type TimeRangeCause } from './timeRangeRequest';
 import { ResetTimeRangeButton } from './ResetTimeRangeButton';
 import { ToolbarSlot } from './ToolbarSlot';
 
-interface RefreshProps {
+export interface RefreshProps {
   status: RefreshStatus;
   onRequest: (cause: RefreshCause) => void;
   onPick: (cause: TimeRangeCause) => void;
@@ -70,8 +70,10 @@ const getStyles = (theme: GrafanaTheme2) => ({
     flexWrap: 'nowrap',
     padding: theme.spacing(0, 0.5),
   }),
+  // `1 1 auto`: the message starts at the width of its text, and gives up width with the element of the App, so a
+  // wide element does not hide `refresh-failed` or `refresh-timeout`.
   message: css({
-    flex: 1,
+    flex: '1 1 auto',
     minWidth: 0,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
