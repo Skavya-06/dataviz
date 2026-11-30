@@ -40,14 +40,44 @@ for (const set of ['prometheus-line', 'smoke-geomap']) {
 // the states of the rule, with no icon request. The check finds only the icons of these states.
 const NARROW = { width: 480, height: 400 };
 for (const set of fixtureSets()) {
-  test(`${set}: no icon request with no onRefresh, and below 769 px wide`, async ({ page }) => {
+  test(`${set}: no icon request with no onRefresh, below 769 px wide, and with toolbarStart`, async ({ page }) => {
     // contract-rule: delivery.8
     // Below 769 px, the toolbar buttons of `@grafana/ui` show only their icon.
-    for (const options of [{ onRefresh: false }, { size: NARROW }]) {
+    const states = [
+      { onRefresh: false },
+      { size: NARROW },
+      { toolbarStart: true },
+      { toolbarStart: true, onRefresh: false },
+      { toolbarStart: true, size: NARROW },
+    ];
+    for (const options of states) {
       await page.unrouteAll();
       await draw(page, fixtureSpec(set), options);
       expect(await iconRequests(page), JSON.stringify(options)).toEqual([]);
     }
+  });
+
+  test(`${set}: with toolbarStart at 480 px, Refresh is in the frame and the chart fits in el`, async ({ page }) => {
+    // contract-rule: renderer.81
+    // contract-rule: renderer.83
+    // jsdom has no layout, so this checks the toolbar in Chromium.
+    await draw(page, fixtureSpec(set), { toolbarStart: true, size: NARROW });
+    const frame = (await page.locator('#app').boundingBox())!;
+    const refresh = (await page
+      .frameLocator('#app')
+      .getByRole('button', { name: /refresh/i })
+      .boundingBox())!;
+    expect(refresh.x).toBeGreaterThanOrEqual(frame.x);
+    expect(refresh.x + refresh.width).toBeLessThanOrEqual(frame.x + frame.width);
+    const bottoms = await page
+      .frameLocator('#app')
+      .locator('#root')
+      .evaluate((root) => ({
+        // In the root of the Renderer, the box of the chart is after the toolbar and the title.
+        chart: root.firstElementChild!.lastElementChild!.getBoundingClientRect().bottom,
+        root: root.getBoundingClientRect().bottom,
+      }));
+    expect(bottoms.chart).toBeLessThanOrEqual(bottoms.root);
   });
 
   test(`${set}: no icon request with onRefresh, a tooltip, a legend menu and the time picker open`, async ({

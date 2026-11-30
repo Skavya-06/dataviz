@@ -55,6 +55,8 @@ class Renderer {
   private signals = newSignals();
   private size: { width: number; height: number };
   private destroyed = false;
+  /** `toolbarStart`, if it is an element (`renderer.85`). */
+  private readonly toolbarStart: HTMLElement | undefined;
   private localRange: TimeRange | undefined;
 
   constructor(
@@ -66,6 +68,7 @@ class Renderer {
     this.size = this.measure();
     this.root = createRoot(el);
     this.refresh = options?.onRefresh ? new RefreshController(options.onRefresh, () => this.draw()) : undefined;
+    this.toolbarStart = toolbarElement(el, options?.toolbarStart);
     // `renderer.10`: the chart fills `el`, also after a size change.
     // https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver
     this.resizeObserver = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(this.onResize);
@@ -280,6 +283,7 @@ class Renderer {
       <RendererView
         prepared={this.prepared}
         onMessage={this.options?.onMessage}
+        toolbarStart={this.toolbarStart}
         width={this.size.width}
         height={this.size.height}
         onViewShown={this.onViewShown}
@@ -305,6 +309,26 @@ class Renderer {
       />
     );
   }
+}
+
+/**
+ * `toolbarStart`, if the Renderer can use it (`renderer.85`). `null` and `undefined` mean no element, with no error.
+ * An element that is `el` or contains it cannot go into the toolbar: the DOM throws on that move.
+ * https://developer.mozilla.org/en-US/docs/Web/API/Node/appendChild#exceptions
+ */
+function toolbarElement(el: HTMLElement, start: unknown): HTMLElement | undefined {
+  if (start === undefined || start === null) {
+    return undefined;
+  }
+  if (!(start instanceof HTMLElement)) {
+    console.error(LOG_PREFIX, new TypeError('toolbarStart is not an HTMLElement'));
+    return undefined;
+  }
+  if (start.contains(el)) {
+    console.error(LOG_PREFIX, new TypeError('toolbarStart is el or contains el'));
+    return undefined;
+  }
+  return start;
 }
 
 /**

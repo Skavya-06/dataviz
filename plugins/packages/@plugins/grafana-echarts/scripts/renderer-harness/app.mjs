@@ -24,6 +24,15 @@ const options = JSON.parse(document.getElementById('harness-options').textConten
 // have run, and so have their requests and CSP reports.
 // https://developer.mozilla.org/en-US/docs/Web/API/Window/requestIdleCallback
 let drawn = false;
+// An element of the App with one control, as `toolbarStart` (`renderer.81`).
+const toolbarStart = () => {
+  const start = document.createElement('div');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Chart: Time series';
+  start.appendChild(button);
+  return start;
+};
 const handle = render(document.getElementById('root'), spec, {
   onState: (state) => {
     post({ type: 'state', state });
@@ -34,6 +43,7 @@ const handle = render(document.getElementById('root'), spec, {
   },
   ...(options.onRefresh === false ? {} : { onRefresh: (request) => post({ type: 'refresh', request }) }),
   ...(options.onMessage && { onMessage: (request) => post({ type: 'message', request }) }),
+  ...(options.toolbarStart && { toolbarStart: toolbarStart() }),
 });
 // The test sends `setRefreshed` or `update` to answer a refresh and `{ type: 'ping', id }` to
 // wait until the work of an interaction is done (`pong` comes in the same way as `idle`).
