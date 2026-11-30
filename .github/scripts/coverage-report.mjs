@@ -1,13 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 // CI tooling dependencies live in the pnpm workspace.
 const { createCoverageSummary } = createRequire(new URL('../../plugins/package.json', import.meta.url))('istanbul-lib-coverage');
 
-export function aggregate(summaries) {
+function aggregate(summaries) {
   if (summaries.length === 0) throw new Error('No coverage summaries found');
   const summary = createCoverageSummary();
   for (const report of summaries) {
@@ -53,4 +52,4 @@ function main() {
   fs.writeFileSync(path.join(output, 'coverage-summary.json'), JSON.stringify(aggregate(summaries), null, 2));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+main();
