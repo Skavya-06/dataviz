@@ -280,25 +280,14 @@ Its "What comes along with an import" section is the important part — a standa
 
 ### Bench test history
 
-CI exports individual Jest results through `.github/scripts/jest-bench-reporter.cjs`.
-The adapter writes the Playwright JSON schema supported by Bench v1.2.1; it does not
-run Playwright or change Jest assertions. Suite-load failures become failed test
-entries. Skipped tests remain skipped. The additional ECharts Node script checks
-still run, but are not part of the Jest report.
-
-Unit CI uses Turbo `--force` to collect fresh observations on every run. Local tests
-keep their cache behavior and only export reports when `BENCH_RESULTS_DIR` is set.
-No retries are added: the reports record pass/fail history across runs, rather than
-claiming that a passing test was retried and flaky.
-
-Unit and e2e jobs upload JSON artifacts even after test failures. A separate
+E2e jobs upload Playwright JSON artifacts even after test failures. A separate
 `bench-report.yml` job reads those artifacts without checking out repository code.
 The pinned Bench setup action obtains the shared `grafana-bench` Prometheus
 credentials through Vault; only reporting jobs receive `id-token: write`.
 Fork PRs run tests and upload artifacts but skip credentialed reporting.
 
 Reports use service `dataviz` and the tested commit SHA for service and suite
-versions. Unit suites are separated by package; e2e suites are separated by package
+versions. E2e suites are separated by package
 and Grafana image/version so compatibility results are not mixed. Grafana version
 is also a run attribute. Test failures keep their original CI status, and reporting
 errors fail the separate reporting job.
