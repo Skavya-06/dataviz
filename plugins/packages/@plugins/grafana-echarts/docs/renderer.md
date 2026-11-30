@@ -47,7 +47,8 @@ pnpm --filter @plugins/grafana-echarts run dev:renderer
 
 Open <http://127.0.0.1:4174>. The server builds the renderer and harness, then shows a fixture in a sandbox iframe.
 Choose a fixture, theme, width, and height in the page. Source edits rebuild both bundles and reload the page.
-Build failures appear above the preview; the last successful preview stays available.
+Build failure summaries appear above the preview. Full error details appear in the terminal.
+The last successful preview stays available.
 
 Use `PORT=4175` before the command to choose another port. Stop with Ctrl-C. No Grafana server is needed.
 Refresh and time-range requests are displayed and acknowledged; fixture data does not change and no datasource is queried.

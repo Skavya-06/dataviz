@@ -4,22 +4,8 @@ import { expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-/**
- * The CSP that a Host MUST use when the resource declares no `ui.csp` ("Restrictive Default"), plus the directives
- * that the Sandbox adds (`object-src`, `frame-src`, `base-uri`).
- * https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx
- */
-export const MCP_APPS_DEFAULT_CSP = [
-  "default-src 'none'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "media-src 'self' data:",
-  "connect-src 'none'",
-  "frame-src 'none'",
-  "object-src 'none'",
-  "base-uri 'self'",
-].join('; ');
+import { MCP_APPS_DEFAULT_CSP, PROBES } from '../scripts/renderer-harness/sandbox.mjs';
+export { MCP_APPS_DEFAULT_CSP } from '../scripts/renderer-harness/sandbox.mjs';
 
 const PACKAGE_DIR = path.join(__dirname, '..');
 const app = () => fs.readFileSync(path.join(PACKAGE_DIR, 'dist-renderer-harness', 'app.js'), 'utf8');
@@ -37,17 +23,6 @@ const scriptText = (text: string) => text.replace(/<\/script/gi, '<\\/script').r
 
 /** JSON in a `<script>` element. `<` replaces each `<`, because `\!` is not a JSON escape. */
 const scriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
-
-/** The probes run first: CSP violations, errors, and a `localStorage` read (`renderer.8`). */
-const PROBES = `
-const post = (message) => parent.postMessage(message, '*');
-addEventListener('securitypolicyviolation', (e) =>
-  post({ type: 'csp', directive: e.effectiveDirective, blocked: e.blockedURI, sample: e.sample }));
-addEventListener('error', (e) => post({ type: 'error', message: String(e.message) }));
-addEventListener('unhandledrejection', (e) => post({ type: 'error', message: String(e.reason) }));
-try { localStorage.getItem('probe'); post({ type: 'storage', readable: true }); }
-catch (e) { post({ type: 'storage', readable: false, name: e.name }); }
-`;
 
 export interface HarnessOptions {
   size?: { width: number; height: number };
