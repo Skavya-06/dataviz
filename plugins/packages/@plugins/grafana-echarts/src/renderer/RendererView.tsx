@@ -23,7 +23,7 @@ import { type Prepared } from './prepare';
 import { type SpecPanelProps } from './toPanelProps';
 import { RendererErrorView } from './RendererErrorView';
 import { RendererTitle } from './RendererTitle';
-import { type RefreshProps, RendererToolbar } from './RendererToolbar';
+import { type RefreshOptions, RendererToolbar } from './RendererToolbar';
 import { useBoxHeight } from './useBoxHeight';
 import { useHasChildNodes } from './useHasChildNodes';
 import { ChartResetTimeRangeButton } from './ChartResetTimeRangeButton';
@@ -54,7 +54,7 @@ interface Props {
   /** `toolbarStart` of the App, at the start of the toolbar (`renderer.81`). */
   toolbarStart?: HTMLElement;
   /** The Refresh and time picker controls. Only when the App gives `onRefresh` (`refresh.1`). */
-  refresh?: RefreshProps;
+  refresh?: RefreshOptions;
 }
 
 const renderDataIssue = (props: PanelDataErrorViewProps) => <RendererErrorView message={dataIssueText(props)} />;

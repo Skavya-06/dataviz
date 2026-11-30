@@ -11,7 +11,7 @@ import { type TimeRangeCause } from './timeRangeRequest';
 import { ResetTimeRangeButton } from './ResetTimeRangeButton';
 import { ToolbarSlot } from './ToolbarSlot';
 
-export interface RefreshProps {
+export interface RefreshOptions {
   status: RefreshStatus;
   onRequest: (cause: RefreshCause) => void;
   onPick: (cause: TimeRangeCause) => void;
@@ -20,7 +20,7 @@ export interface RefreshProps {
 
 interface Props {
   /** The Refresh and time picker controls. Only when the App gives `onRefresh` (`refresh.1`). */
-  refresh?: RefreshProps;
+  refresh?: RefreshOptions;
   /** `toolbarStart` of the App (`renderer.81`). */
   start?: HTMLElement;
   /** The box of the bar, so the view can measure its height (`renderer.83`). */
