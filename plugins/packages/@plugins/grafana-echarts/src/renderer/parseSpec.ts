@@ -205,7 +205,7 @@ const toTargetRefIds = (value: unknown): string[] =>
     ? value.filter(isObject).flatMap((target) => (typeof target.refId === 'string' ? [target.refId] : []))
     : [];
 
-const fail = (code: SpecErrorCode, values: Record<string, string>): ParseResult => ({
+const fail = (code: SpecErrorCode, values: Record<string, string>): Extract<ParseResult, { ok: false }> => ({
   ok: false,
   error: { code, message: errorMessage(code, values) },
 });
