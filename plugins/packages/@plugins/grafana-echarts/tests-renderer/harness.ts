@@ -4,25 +4,13 @@ import { expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { MCP_APPS_DEFAULT_CSP, PROBES } from '../scripts/renderer-harness/sandbox.mjs';
-export { MCP_APPS_DEFAULT_CSP } from '../scripts/renderer-harness/sandbox.mjs';
+import { sandboxDocument } from '../scripts/renderer-harness/sandbox.mjs';
 
 const PACKAGE_DIR = path.join(__dirname, '..');
 const app = () => fs.readFileSync(path.join(PACKAGE_DIR, 'dist-renderer-harness', 'app.js'), 'utf8');
 
 // The Jest tests read the fixture sets with the same functions.
 export { fixtureSets, fixtureSpec, fixtureState } from '../src/test/rendererFixtures';
-
-/**
- * Code in a `<script>` element: a `</script` in it would end the element. The escapes are legal in a JS string and in
- * a regular expression with no `u` or `v` flag, which is where the App bundle has them. With `u` or `v`, `\/` is legal
- * but `\!` is not: `/<\!--/u` throws "Invalid escape". If the bundle gets one, the App script does not parse, and the
- * `error` probe (which runs first, in its own script) reports the `SyntaxError`, so the sandbox tests fail.
- */
-const scriptText = (text: string) => text.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-
-/** JSON in a `<script>` element. `<` replaces each `<`, because `\!` is not a JSON escape. */
-const scriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 
 export interface HarnessOptions {
   size?: { width: number; height: number };
@@ -36,14 +24,7 @@ export function harnessPage(
   spec: unknown,
   { size = { width: 640, height: 400 }, onRefresh, onMessage }: HarnessOptions = {}
 ) {
-  const inner = `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${MCP_APPS_DEFAULT_CSP}">
-<style>html,body{margin:0}#root{width:${size.width}px;height:${size.height}px}</style></head>
-<body><div id="root"></div>
-<script>${scriptText(PROBES)}</script>
-<script type="application/json" id="viz-spec">${scriptJson(spec)}</script>
-<script type="application/json" id="harness-options">${scriptJson({ onRefresh, onMessage })}</script>
-<script>${scriptText(app())}</script></body></html>`;
+  const inner = sandboxDocument(spec, app(), { size, onRefresh, onMessage });
   const srcdoc = inner.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   return `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0">
 <script>window.messages = []; addEventListener('message', (e) => window.messages.push(e.data));</script>

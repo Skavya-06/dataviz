@@ -25,3 +25,26 @@ addEventListener('unhandledrejection', (e) => post({ type: 'error', message: Str
 try { localStorage.getItem('probe'); post({ type: 'storage', readable: true }); }
 catch (e) { post({ type: 'storage', readable: false, name: e.name }); }
 `;
+
+/**
+ * Code in a `<script>` element: a `</script` in it would end the element. The escapes are legal in a JS string and in
+ * a regular expression with no `u` or `v` flag, which is where the App bundle has them. With `u` or `v`, `\/` is legal
+ * but `\!` is not: `/<\!--/u` throws "Invalid escape". If the bundle gets one, the App script does not parse, and the
+ * `error` probe (which runs first, in its own script) reports the `SyntaxError`, so the sandbox tests fail.
+ */
+const scriptText = (text) => text.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+
+/** JSON in a `<script>` element. `<` replaces each `<`, because `\!` is not a JSON escape. */
+const scriptJson = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
+
+/** Build the inner document used by the preview and sandbox tests. */
+export function sandboxDocument(spec, bundle, { size = { width: 640, height: 400 }, ...options } = {}) {
+  return `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${MCP_APPS_DEFAULT_CSP}">
+<style>html,body{margin:0}#root{width:${size.width}px;height:${size.height}px}</style></head>
+<body><div id="root"></div>
+<script>${scriptText(PROBES)}</script>
+<script type="application/json" id="viz-spec">${scriptJson(spec)}</script>
+<script type="application/json" id="harness-options">${scriptJson(options)}</script>
+<script>${scriptText(bundle)}</script></body></html>`;
+}

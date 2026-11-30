@@ -6,7 +6,7 @@ import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
-import { MCP_APPS_DEFAULT_CSP, PROBES } from './renderer-harness/sandbox.mjs';
+import { sandboxDocument } from './renderer-harness/sandbox.mjs';
 
 const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -14,8 +14,6 @@ const fixturesDir = join(dirname(require.resolve('@grafana/viz-contract/package.
 const fixtures = readdirSync(fixturesDir).filter((name) => existsSync(join(fixturesDir, name, 'spec.json')));
 const port = Number(process.env.PORT || 4174);
 const escape = (text) => String(text).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
-const script = (text) => text.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-const json = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
 let revision = 0;
 let building = false;
 let pending = false;
@@ -71,13 +69,7 @@ function page(url) {
   const height = dimension('height', 600);
   const spec = { ...JSON.parse(readFileSync(join(fixturesDir, fixture, 'spec.json'), 'utf8')), theme };
   const inner = bundle
-    ? `<!doctype html><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${escape(MCP_APPS_DEFAULT_CSP)}">
-<style>html,body{margin:0}#root{width:${width}px;height:${height}px}</style><div id="root"></div>
-<script>${script(PROBES)}</script>
-<script type="application/json" id="viz-spec">${json(spec)}</script>
-<script type="application/json" id="harness-options">{"onRefresh":true,"onMessage":true}</script>
-<script>${script(bundle)}</script>`
+    ? sandboxDocument(spec, bundle, { size: { width, height }, onRefresh: true, onMessage: true })
     : '';
   return `<!doctype html><html><head><meta charset="utf-8"><title>Renderer development</title>
 <style>body{font:14px system-ui;margin:20px;background:#eee;color:#222}form{display:flex;gap:12px;align-items:center;flex-wrap:wrap}input{width:70px}iframe{border:0;margin-top:16px;background:white}pre{white-space:pre-wrap}</style></head><body>
