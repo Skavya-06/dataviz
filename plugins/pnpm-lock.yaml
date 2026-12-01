@@ -26,6 +26,9 @@ importers:
       copy-webpack-plugin:
         specifier: 11.0.0
         version: 11.0.0(webpack@5.104.1)
+      istanbul-lib-coverage:
+        specifier: 3.2.2
+        version: 3.2.2
       pnpm:
         specifier: 11.21.0
         version: 11.21.0
