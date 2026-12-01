@@ -277,3 +277,37 @@ Four command docs cover this, in the order you'll need them:
 Its "What comes along with an import" section is the important part — a standalone repo bakes its identity into many files (lockfile, `packageManager`, `.npmrc`, renovate config, nested `.github/workflows`, `overrides`/`resolutions`, Vault paths, external project ids), and **almost none of them fail loudly** when they stop working.
 
 **Either way — external import or extraction from `grafana/grafana` core — read `plugin-metadata.md` before touching `src/plugin.json`.** That file ships in the published artifact and is user-facing in both the grafana.com catalog and Grafana's in-app plugin details page. Its failure mode is silent: `info.links` names are matched *server-side at grafana.com*, case-insensitively by substring, so a plausible-looking name like `Project site` or `Apache-2.0` maps to nothing and the link simply never appears. Where `documentation` should point differs by origin — a panel extracted from core keeps its docs in the core docs site, and the plugin directory name is often **not** the docs slug (`barchart` → `bar-chart`).
+
+### Bench test history
+
+E2e jobs upload Playwright JSON artifacts even after test failures. A separate
+`bench-report.yml` job reads those artifacts without checking out repository code.
+The pinned Bench setup action obtains the shared `grafana-bench` Prometheus
+credentials through Vault; only reporting jobs receive `id-token: write`.
+Fork PRs run tests and upload artifacts but skip credentialed reporting.
+
+Reports use service `dataviz` and the tested commit SHA for service and suite
+versions. E2e suite names stay stable per package across Grafana upgrades.
+Grafana version and image are run attributes for filtering compatibility results. Test failures keep their original CI status, and reporting
+errors fail the separate reporting job.
+
+### Daily codeowner coverage
+
+`daily-coverage.yml` runs at 06:23 UTC each day on the default branch and supports
+manual dispatch. It assigns all measured code to `@grafana/dataviz-squad` for this
+report, without consulting or changing GitHub CODEOWNERS rules.
+
+The job runs Jest with Babel coverage across every workspace package. It includes
+untested JavaScript and TypeScript under each package's `src/`; declarations,
+tests, test helpers, and mocks are excluded. This measures application source,
+not shell scripts, workflow YAML, or other non-JavaScript repository files.
+A missing package Jest configuration, missing report, or failing test fails the
+job instead of publishing partial coverage.
+
+Jest's built-in `json-summary` reporter collects coverage. `istanbul-lib-coverage`
+merges package summaries and calculates line, statement, function, and branch
+percentages from combined counts. Raw package summaries and the aggregate are
+retained as artifacts for seven days. An isolated reporting job publishes the
+aggregate with service `dataviz`, suite `dataviz/coverage`, package
+`@grafana/dataviz`, and codeowner `@grafana/dataviz-squad` through Bench's
+`jscoverage` input. Scheduled reporting starts after the workflow merges.

@@ -1,0 +1,60 @@
+# Credentials stay in a job that never checks out or executes repository code.
+name: Report tests to Bench
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      suite-prefix:
+        required: true
+        type: string
+      grafana-image:
+        default: ''
+        type: string
+      grafana-version:
+        default: ''
+        type: string
+permissions: {}
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        continue-on-error: true
+        with:
+          name: ${{ inputs.artifact }}
+          path: results
+      - name: Set up Grafana Bench
+        uses: grafana/grafana-bench/.github/actions/setup-grafana-bench@a7a70812cd7247a3494bb6466de1566dd34e385f # upstream-documented pin
+        with:
+          version: v1.2.1
+      - name: Report results
+        env:
+          SUITE_PREFIX: ${{ inputs.suite-prefix }}
+          TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GRAFANA_IMAGE: ${{ inputs.grafana-image }}
+          GRAFANA_VERSION: ${{ inputs.grafana-version }}
+        run: |
+          shopt -s nullglob
+          reports=(results/*.json)
+          if (( ${#reports[@]} == 0 )); then
+            echo '::notice::No test reports found'
+            exit 0
+          fi
+          status=0
+          for report in "${reports[@]}"; do
+            name="$(basename "$report" .json)"
+            grafana-bench report \
+              --report-input playwright --report-output log \
+              --service dataviz --service-version "$TESTED_SHA" --suite-revision "$TESTED_SHA" \
+              --suite-name "$SUITE_PREFIX/$name" --run-stage ci \
+              --run-attribute "grafana_version=$GRAFANA_VERSION" \
+              --run-attribute "grafana_image=$GRAFANA_IMAGE" \
+              --prometheus-metrics "$report" || status=1
+          done
+          exit "$status"
