@@ -50,6 +50,7 @@ jobs:
           shared-paths: |
             .github/workflows/plugin-ci.yml
             .github/workflows/plugin-e2e.yml
+            .github/workflows/bench-report.yml
             .github/scripts/find-module.sh
             .github/scripts/levitate-report.sh
             .github/scripts/levitate-verdict.sh
@@ -87,6 +88,13 @@ jobs:
           DIR: ${{ matrix.target.dir }}
           ID: ${{ matrix.target.id }}
         run: bash "$GITHUB_WORKSPACE/.github/scripts/build-target.sh"
+
+      # delivery.24 of the viz contract: the panel versions of the Renderer's chart-options.json are the
+      # info.version of the built plugin.json files. The Renderer workflow does not build the plugins.
+      - name: Panel versions of chart-options.json
+        if: matrix.target.pkg == '@plugins/grafana-echarts'
+        working-directory: ${{ matrix.target.dir }}
+        run: node scripts/check-panel-versions.mjs
 
       - name: Find module
         id: module
@@ -180,6 +188,7 @@ jobs:
     if: needs.discover.outputs.e2e != '[]'
     permissions:
       contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
