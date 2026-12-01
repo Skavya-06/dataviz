@@ -48,6 +48,8 @@ export const LEFT_OUT: Record<string, string> = {
   'layers[0]': 'Only the panel editor reads it: it shows the parts of the first layer of `layers`.',
   relationsRememberView:
     'The panel saves the pan and the zoom in its options, and the Renderer does not change the viz spec.',
+  relationsMaxMarks:
+    'It replaces the automatic node and mark limits, and a large value on a large graph can freeze the browser tab.',
   calculate: 'The calculation uses the heatmap transformation of Grafana, and the Renderer has no Grafana.',
 };
 
@@ -384,11 +386,9 @@ export function chartOptions(): Record<string, ChartOptionLists> {
     chartTypes.charts.map((row) => {
       const rowPaths = Object.keys(row.options);
       const options = registeredPanelOptions(row).flatMap(({ item, tier }) =>
-        // `delivery.17`: the `type` argument sets the paths of the row. The file also leaves out each option of
-        // the Advanced editor mode, because the Renderer does not apply it: the model cannot set `editorMode`,
-        // and in the Default mode the panel draws the option with its default (`applyEditorModeDefaults`).
-        // https://github.com/grafana/dataViz/issues/360 makes the Renderer apply them (`renderer.68`).
-        tier !== 'default' || item.path in LEFT_OUT || rowPaths.some((path) => isAtOrInside(item.path, path))
+        // `delivery.17`: the `type` argument sets the paths of the row. The Renderer applies the options of each
+        // tier (`renderer.68`, `preparePanel`).
+        tier === undefined || item.path in LEFT_OUT || rowPaths.some((path) => isAtOrInside(item.path, path))
           ? []
           : [toOption(item.path, item, tier, problems, coreOf('options', item.path, row.name))]
       );
