@@ -35,7 +35,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
   // `minWidth: 0` lets the flex item get narrower than its text, so the ellipsis shows.
   text: css({
-    ...theme.typography.sm,
+    ...theme.typography.base,
+    fontWeight: theme.typography.fontWeightMedium,
     minWidth: 0,
     margin: 0,
     overflow: 'hidden',

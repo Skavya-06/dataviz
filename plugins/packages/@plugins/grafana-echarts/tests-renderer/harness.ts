@@ -14,7 +14,6 @@ export const MCP_APPS_DEFAULT_CSP = [
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
-  'font-src data:',
   "media-src 'self' data:",
   "connect-src 'none'",
   "frame-src 'none'",
@@ -54,6 +53,8 @@ export interface HarnessOptions {
   size?: { width: number; height: number };
   /** `false`: the App gives no `onRefresh` to `render`. */
   onRefresh?: boolean;
+  /** Skip host styles to test the renderer reset alone. */
+  globalStyles?: boolean;
   onMessage?: boolean;
   /** The App gives `toolbarStart`, an element with one button. */
   toolbarStart?: boolean;
@@ -62,7 +63,7 @@ export interface HarnessOptions {
 /** The outer page: it records the messages of the iframe in `window.messages`. */
 export function harnessPage(
   spec: unknown,
-  { size = { width: 640, height: 400 }, onRefresh, onMessage, toolbarStart }: HarnessOptions = {}
+  { size = { width: 640, height: 400 }, onRefresh, onMessage, toolbarStart, globalStyles }: HarnessOptions = {}
 ) {
   const inner = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${MCP_APPS_DEFAULT_CSP}">
@@ -70,7 +71,7 @@ export function harnessPage(
 <body><div id="root"></div>
 <script>${scriptText(PROBES)}</script>
 <script type="application/json" id="viz-spec">${scriptJson(spec)}</script>
-<script type="application/json" id="harness-options">${scriptJson({ onRefresh, onMessage, toolbarStart })}</script>
+<script type="application/json" id="harness-options">${scriptJson({ onRefresh, onMessage, toolbarStart, globalStyles })}</script>
 <script>${scriptText(app())}</script></body></html>`;
   const srcdoc = inner.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   return `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0">

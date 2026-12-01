@@ -26,7 +26,6 @@ const config = (): Configuration => ({
   ],
   module: {
     rules: [
-      { test: /\.woff2$/, type: 'asset/inline' },
       // `@grafana/ui` imports CSS. `style-loader` adds it as `<style>`, which `style-src 'unsafe-inline'` allows.
       { test: /\.css$/, use: ['style-loader', 'css-loader'] },
     ],

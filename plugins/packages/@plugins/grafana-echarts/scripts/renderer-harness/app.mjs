@@ -30,6 +30,9 @@ const stylesHost = document.createElement('div');
 document.body.appendChild(stylesHost);
 const stylesRoot = createRoot(stylesHost);
 function applyGlobalStyles(spec) {
+  if (options.globalStyles === false) {
+    return;
+  }
   const base = getThemeById(`visual_refresh_${spec?.theme === 'light' ? 'light' : 'dark'}`);
   const theme = { ...base, flags: { ...base.flags, visualDesignRefresh: true } };
   flushSync(() =>
