@@ -2,6 +2,9 @@ import { flip, type Placement, shift } from '@floating-ui/react';
 
 export const BOUNDARY_ELEMENT_ID = 'floating-boundary';
 
+/** The CSS variable with the height that the time range picker has below its button. */
+export const MAX_HEIGHT_VAR = '--time-range-picker-max-height';
+
 export function getPositioningMiddleware(placement?: Placement) {
   const middleware = [];
 

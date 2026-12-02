@@ -42,6 +42,26 @@ test('outside click closes the picker on a wide viewport', async ({ page }) => {
   await expect(dialog).toBeHidden();
 });
 
+test('the picker keeps its place and fits a short frame on both tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await draw(page, fixtureSpec('prometheus-line'), { size: { width: 800, height: 360 } });
+  const app = page.frameLocator('#app');
+  await app.getByTestId('data-testid TimePicker Open Button').click();
+  const dialog = app.getByRole('dialog', { name: 'Time range picker' });
+  await expect(dialog).toBeVisible();
+  const box = () =>
+    dialog.evaluate((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return { left, right, top, fits: bottom <= innerHeight };
+    });
+  const relative = await box();
+  await app.getByRole('tab', { name: 'Absolute', exact: true }).click();
+  await expect(app.getByTestId('data-testid Time Range from field')).toBeVisible();
+  const absolute = await box();
+  expect(relative.fits).toBe(true);
+  expect(absolute).toEqual(relative);
+});
+
 test('Tab and Shift+Tab leave the relative range list', async ({ page }) => {
   await draw(page, fixtureSpec('prometheus-line'));
   const app = page.frameLocator('#app');
