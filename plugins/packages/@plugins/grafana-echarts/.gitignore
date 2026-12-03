@@ -68,7 +68,7 @@ handover.md
 # Scripts cache
 scripts/__pycache__
 scripts/*
-!scripts/package-relations.mjs
+!scripts/package-panel.mjs
 !scripts/build-basemap.mjs
 !scripts/check-contract-rules.mjs
 !scripts/renderer-dev.mjs
@@ -93,5 +93,4 @@ scripts/bench/*
 # Generated Relations release bundles
 /grafana-relations-panel-*.zip*
 
-!scripts/package-pie.mjs
 /grafana-echartsparttowhole-panel-*.zip*
