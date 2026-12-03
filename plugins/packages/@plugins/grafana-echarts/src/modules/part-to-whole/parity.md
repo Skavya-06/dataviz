@@ -2,11 +2,11 @@
 
 ## Audit status
 
-The [2026-12-03 core parity audit](../../../docs/pie-core-parity-audit.md) pins the
-comparison source and assigns each gap a follow-up issue and validation requirement.
-The tables below inventory existing options and test citations; “Supported” does not
-mean complete core parity. The audit takes precedence for defaults, gradients,
-visibility, migrations, suggestions, and unresolved behavior.
+The [2026-12-03 core parity audit](https://github.com/grafana/dataviz/issues/433#issuecomment-7389780214)
+pins the comparison source and assigns each gap a follow-up issue and validation
+requirement. The tables below inventory existing options and test citations;
+“Supported” does not mean complete core parity. The audit takes precedence for
+defaults, gradients, visibility, migrations, suggestions, and unresolved behavior.
 
 Compares the ECharts **Part-to-whole** module ([module.tsx](./module.tsx)),
 rendering `seriesType: pie`, against core Grafana's **Pie chart** panel
