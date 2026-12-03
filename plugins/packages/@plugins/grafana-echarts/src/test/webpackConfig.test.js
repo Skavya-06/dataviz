@@ -138,7 +138,6 @@ describe('webpack configuration', () => {
       'modules/relations/package.json',
       'modules/relations/dist/**',
       'modules/part-to-whole/package.json',
-      'modules/part-to-whole/dist/**',
     ]);
   });
 

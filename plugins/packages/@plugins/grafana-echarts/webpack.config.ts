@@ -54,7 +54,6 @@ const relationsStandaloneFiles = [
   'modules/relations/package.json',
   'modules/relations/dist/**',
   'modules/part-to-whole/package.json',
-  'modules/part-to-whole/dist/**',
 ];
 
 const appPlugins = (
@@ -94,13 +93,7 @@ const templateVariablesPlugin = (manifest: PluginManifest, packageVersion: strin
 
 const appEntries = (entries: Record<string, string>): Record<string, string> => {
   const relationsDist = path.resolve(process.cwd(), 'src/modules/relations/dist');
-  return Object.fromEntries(
-    Object.entries(entries).filter(
-      ([, modulePath]) =>
-        !modulePath.startsWith(relationsDist) &&
-        !modulePath.startsWith(path.resolve(process.cwd(), 'src/modules/part-to-whole/dist'))
-    )
-  );
+  return Object.fromEntries(Object.entries(entries).filter(([, modulePath]) => !modulePath.startsWith(relationsDist)));
 };
 
 const standaloneCopyPatterns = (manifest: PluginManifest, moduleDirectory: string) => {

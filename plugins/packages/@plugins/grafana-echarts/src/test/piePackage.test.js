@@ -3,7 +3,7 @@ const { tmpdir } = require('os');
 const { join, resolve } = require('path');
 const { spawnSync } = require('child_process');
 
-const script = resolve('scripts/package-pie.mjs');
+const script = resolve('scripts/package-panel.mjs');
 
 describe('Pie archive validation', () => {
   let directory;
@@ -15,7 +15,10 @@ describe('Pie archive validation', () => {
 
   it.each(['grafana-echarts-app', 'grafana-relations-panel'])('rejects %s artifacts', (id) => {
     writeFileSync(join(directory, 'dist/plugin.json'), JSON.stringify({ id, type: 'panel' }));
-    const result = spawnSync(process.execPath, [script], { cwd: directory, encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [script, 'grafana-echartsparttowhole-panel'], {
+      cwd: directory,
+      encoding: 'utf8',
+    });
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('Expected grafana-echartsparttowhole-panel panel build');
   });
@@ -25,7 +28,10 @@ describe('Pie archive validation', () => {
       join(directory, 'dist/plugin.json'),
       JSON.stringify({ id: 'grafana-echartsparttowhole-panel', type: 'panel' })
     );
-    const result = spawnSync(process.execPath, [script], { cwd: directory, encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [script, 'grafana-echartsparttowhole-panel'], {
+      cwd: directory,
+      encoding: 'utf8',
+    });
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('module.js');
   });

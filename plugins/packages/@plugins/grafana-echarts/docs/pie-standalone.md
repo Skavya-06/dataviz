@@ -15,12 +15,10 @@ The archive contains one directory named after the plugin ID and a SHA-256 check
 
 ## Release and signing
 
-`src/modules/part-to-whole/package.json` owns the version. Release Please creates the independent `grafana-echartsparttowhole-panel/vVERSION` tag. The CI target in `plugin-ci.json` builds and validates the artifact. The existing release workflow signs, validates, and attaches the plugin archive to the GitHub release. Signing requires the configured release credentials and environment approvals; local development uses an unsigned build. Do not distribute a local unsigned build as a signed release.
+`src/modules/part-to-whole/package.json` owns the version. Release Please creates the independent `grafana-echartsparttowhole-panel/vVERSION` tag. The CI target in `plugin-ci.json` builds and validates the artifact. The release workflow is configured to sign, validate, and attach the plugin archive. Release completion is currently blocked: the validator exits with code 1 on a rule about `src/renderer/parseSpec.ts:71`, as reported in PR #470. The shared validator failure must be fixed before a Pie release can finish. Signing requires the configured release credentials and environment approvals; local development uses an unsigned build. Do not distribute a local unsigned build as a signed release.
 
 For manual signing, build first, run the package sign script with the approved signing credentials, then run `archive:pie` to include the signature. See `.github/actions/RELEASES.md` for release prerequisites. Catalog publication is not automatic for this panel. Shared-library changes that should ship must also touch the panel release directory so Release Please includes them.
 
-## Validation evidence for issue 434
+## First release prerequisite
 
-The standalone archive and app build pass locally. Focused tests cover the standalone entry, identity, version, and rejection of wrong or incomplete artifacts. No canvas snapshots changed. The Docker daemon did not respond to `docker info` within 15 seconds, so browser installation and plugin-validator container checks remain pending. Signing is exercised by the credentialed release workflow, not the local unsigned build.
-
-Upstream Pie history was checked on 2026-12-03. Recent changes include legend limits (`c7ba13a4896e`), hook lint fixes (`a31939edc93c`), and migration handler typing (`1f7a420c9a37`). These do not change the standalone packaging contract.
+Before this PR merges, a maintainer must push the baseline tag `grafana-echartsparttowhole-panel/v0.1.0` on a commit of `main`. No GitHub release is required. This matches the Renderer baseline procedure in `.github/actions/RELEASES.md`. Without the tag, Release Please proposes `0.2.0` with historical directory commits in its notes; the hand-written `0.1.0` entry does not ship. The baseline marks previous history; it does not publish a `0.1.0` artifact.
