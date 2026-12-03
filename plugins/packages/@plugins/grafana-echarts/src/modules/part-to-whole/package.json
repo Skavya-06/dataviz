@@ -1,0 +1,13 @@
+{
+  "name": "grafana-echartsparttowhole-panel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Independent version and release scripts for the standalone Pie panel.",
+  "packageManager": "pnpm@11.21.0",
+  "scripts": {
+    "lint": "pnpm --dir ../../.. run lint",
+    "typecheck": "pnpm --dir ../../.. run type-check",
+    "test:ci": "pnpm --dir ../../.. run test:ci",
+    "build": "pnpm --dir ../../.. run build:pie && rm -rf dist && cp -R ../../../dist dist"
+  }
+}

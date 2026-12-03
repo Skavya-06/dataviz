@@ -38,7 +38,11 @@
     "e2e:nightly": "GRAFANA_PORT=${GRAFANA_PORT:-4002} playwright test",
     "server:lgtm": "pnpm run build && COMPOSE_PROJECT_NAME=${GRAFANA_CONTAINER_NAME:-grafana-echarts-panel-lgtm-${GRAFANA_PORT:-3010}} docker compose -f docker-compose-lgtm.yaml up --build",
     "sign": "sign-plugin",
-    "dev:renderer": "node scripts/renderer-dev.mjs"
+    "dev:renderer": "node scripts/renderer-dev.mjs",
+    "build:pie": "webpack -c ./webpack.config.ts --env production --env standalone=pie",
+    "archive:pie": "node scripts/package-pie.mjs",
+    "package:pie": "pnpm run build:pie && pnpm run archive:pie",
+    "server:pie": "COMPOSE_PROJECT_NAME=${GRAFANA_CONTAINER_NAME:-grafana-pie-dev} docker compose -f docker-compose-pie.yaml up --build"
   },
   "author": "Grafana",
   "license": "Apache-2.0",
