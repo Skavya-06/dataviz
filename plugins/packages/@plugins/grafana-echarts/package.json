@@ -12,7 +12,7 @@
     "build:renderer-harness": "webpack -c ./webpack.renderer-harness.config.ts",
     "renderer:shots": "pnpm run build:renderer && pnpm run build:renderer-harness && RENDERER_SHOTS=${RENDERER_SHOTS:-all} playwright test -c playwright.renderer.config.ts screenshots",
     "test:renderer-sandbox": "pnpm run build:renderer && pnpm run build:renderer-harness && playwright test -c playwright.renderer.config.ts",
-    "archive:relations": "node scripts/package-relations.mjs",
+    "archive:relations": "node scripts/package-panel.mjs grafana-relations-panel",
     "package:relations": "pnpm run build:relations && pnpm run archive:relations",
     "checks": "pnpm run type-check && pnpm run lint && pnpm run format && pnpm run test:ci",
     "dev": "webpack -w -c ./webpack.config.ts --env development --env withRelations",
@@ -40,7 +40,11 @@
     "e2e:nightly": "GRAFANA_PORT=${GRAFANA_PORT:-4002} playwright test --project=relations",
     "server:lgtm": "pnpm run build && COMPOSE_PROJECT_NAME=${GRAFANA_CONTAINER_NAME:-grafana-echarts-panel-lgtm-${GRAFANA_PORT:-3010}} docker compose -f docker-compose-lgtm.yaml up --build",
     "sign": "sign-plugin",
-    "dev:renderer": "node scripts/renderer-dev.mjs"
+    "dev:renderer": "node scripts/renderer-dev.mjs",
+    "build:pie": "webpack -c ./webpack.config.ts --env production --env standalone=pie",
+    "archive:pie": "node scripts/package-panel.mjs grafana-echartsparttowhole-panel",
+    "package:pie": "pnpm run build:pie && pnpm run archive:pie",
+    "server:pie": "COMPOSE_PROJECT_NAME=${GRAFANA_CONTAINER_NAME:-grafana-echarts-panel-pie-${GRAFANA_PORT:-4015}} docker compose -f docker-compose-pie.yaml up --build"
   },
   "author": "Grafana",
   "license": "Apache-2.0",

@@ -6,6 +6,11 @@
       "pluginJson": "src/modules/relations/plugin.json"
     },
     {
+      "id": "grafana-echartsparttowhole-panel",
+      "script": "build:pie",
+      "pluginJson": "src/modules/part-to-whole/plugin.json"
+    },
+    {
       "id": "grafana-echarts-app",
       "script": "build",
       "pluginJson": "src/plugin.json"
