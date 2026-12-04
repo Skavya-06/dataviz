@@ -62,6 +62,26 @@ test('the picker keeps its place and fits a short frame on both tabs', async ({ 
   expect(absolute).toEqual(relative);
 });
 
+test('the picker opens above its button when the space below is too small', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await draw(page, fixtureSpec('prometheus-line'), { size: { width: 800, height: 600 } });
+  const app = page.frameLocator('#app');
+  const trigger = app.getByTestId('data-testid TimePicker Open Button');
+  // move the button group, which anchors the picker, near the bottom of the frame.
+  await trigger.evaluate((el) => {
+    const group = el.parentElement!;
+    group.style.position = 'fixed';
+    group.style.bottom = '120px';
+    group.style.zIndex = '1';
+  });
+  await trigger.click();
+  const dialog = app.getByRole('dialog', { name: 'Time range picker' });
+  await expect(dialog).toBeVisible();
+  const [button, picker] = await Promise.all([trigger.boundingBox(), dialog.boundingBox()]);
+  expect(picker!.y + picker!.height).toBeLessThanOrEqual(button!.y);
+  expect(picker!.y).toBeGreaterThanOrEqual(0);
+});
+
 test('Tab and Shift+Tab leave the relative range list', async ({ page }) => {
   await draw(page, fixtureSpec('prometheus-line'));
   const app = page.frameLocator('#app');

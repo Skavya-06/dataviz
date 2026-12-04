@@ -10,7 +10,7 @@ import { useOverlay } from '@react-aria/overlays';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useMedia } from 'react-use';
 import { rootClassName } from '../rootStyles';
-import { MAX_HEIGHT_VAR } from './floating';
+import { flipWhenShort, MAX_HEIGHT_VAR } from './floating';
 import { getModalStyles } from './getModalStyles';
 import { selectors } from './selectors';
 import { getQuickOptions } from './options';
@@ -66,9 +66,10 @@ export function TimeRangePicker(props: TimeRangePickerProps) {
     // a transform would misplace fixed children, like the time zone Select menu.
     transform: false,
     // The picker keeps its placement on both tabs: it caps its height to the space below the button and scrolls,
-    // where flip would move it each time a tab changes its height.
+    // where flip would move it each time a tab changes its height. It opens above only when the space below is too small.
     middleware: [
       offset(4),
+      flipWhenShort(4, 8),
       shift({ padding: 8 }),
       size({
         padding: 8,
