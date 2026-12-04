@@ -1,5 +1,5 @@
 import { type DataFrame, DataFrameType, FieldType, toDataFrame } from '@grafana/data';
-import { GraphGradientMode, StackingMode } from '@grafana/schema';
+import { AxisPlacement, GraphGradientMode, StackingMode } from '@grafana/schema';
 import { render } from '@testing-library/react';
 import { AXIS_ZLEVEL, normalizeCanvasEvents, SERIES_ZLEVEL } from 'test/canvas';
 import { getAxisCanvasEvents, getComponent, height, width } from 'test/panel';
@@ -41,7 +41,7 @@ const renderHistogram = async (frames: DataFrame[], options: Partial<PanelOption
       zLevel: { series: SERIES_ZLEVEL, axis: AXIS_ZLEVEL },
       animation: { enabled: false },
       editorMode: 'advanced',
-      histogram: true,
+      seriesType: 'histogram',
       ...options,
     })
   );
@@ -141,6 +141,58 @@ describe('cartesian histogram', () => {
     }
   );
 
+  // The x range includes 0, so a border that ECharts puts where x is 0 would be in the middle of the plot (#411).
+  it('draws no Label, no border and no ticks of the count axis with Placement Hidden', async () => {
+    const { defaultEvents, axisEvents, seriesEvents } = await renderHistogram(
+      [
+        values({ Requests: [-2, -1, 0, 0, 1, 1, 1, 2, 3] }, undefined, {
+          custom: { axisPlacement: AxisPlacement.Hidden, axisLabel: 'Requests', axisBorderShow: true },
+        }),
+      ],
+      { bucketSize: 1 }
+    );
+    expect(normalizeCanvasEvents([...axisEvents, ...seriesEvents])).toMatchCanvasSnapshot(defaultEvents, {
+      width,
+      height,
+    });
+  });
+
+  it.each([AxisPlacement.Left, AxisPlacement.Right])(
+    'draws the Label and the border of the count axis with Placement %s',
+    async (axisPlacement) => {
+      const { defaultEvents, axisEvents, seriesEvents } = await renderHistogram(
+        [
+          values({ Requests: [-2, -1, 0, 0, 1, 1, 1, 2, 3] }, undefined, {
+            custom: { axisPlacement, axisLabel: 'Requests', axisBorderShow: true },
+          }),
+        ],
+        { bucketSize: 1 }
+      );
+      expect(normalizeCanvasEvents([...axisEvents, ...seriesEvents])).toMatchCanvasSnapshot(defaultEvents, {
+        width,
+        height,
+      });
+    }
+  );
+
+  it('draws the buckets of a heatmap-cells frame that has a bucket below 0', async () => {
+    // A native histogram with a zero bucket (-0.001 to 0.001), the frame of issue 391.
+    const frame = toDataFrame({
+      meta: { type: DataFrameType.HeatmapCells },
+      fields: [
+        { name: 'xMax', type: FieldType.time, values: [1783137600000, 1783137600000, 1783137600000, 1783137600000] },
+        { name: 'yMin', type: FieldType.number, values: [-0.001, 0.001, 0.002, 0.004] },
+        { name: 'yMax', type: FieldType.number, values: [0.001, 0.002, 0.004, 0.008] },
+        { name: 'count', type: FieldType.number, values: [40, 2, 8, 30] },
+      ],
+    });
+    const { defaultEvents, axisEvents, seriesEvents } = await renderHistogram([frame]);
+    expect(normalizeCanvasEvents([...axisEvents, ...seriesEvents])).toMatchCanvasSnapshot(defaultEvents, {
+      width,
+      height,
+    });
+  });
+
   it('draws the named buckets of a heatmap-rows frame on an ordinal axis', async () => {
     const frame = toDataFrame({
       meta: { type: DataFrameType.HeatmapRows },
@@ -154,6 +206,20 @@ describe('cartesian histogram', () => {
       ],
     });
     const { defaultEvents, axisEvents, seriesEvents } = await renderHistogram([frame]);
+    expect(normalizeCanvasEvents([...axisEvents, ...seriesEvents])).toMatchCanvasSnapshot(defaultEvents, {
+      width,
+      height,
+    });
+  });
+
+  it('rotates long bucket labels with X tick rotation -45', async () => {
+    // Start times in ms, one bucket for each hour. The date unit gives long x labels.
+    const hours = [0, 0.5, 1, 1.2, 2, 2.2, 2.4, 3, 4, 4.2, 5, 6, 6.2, 7, 8, 9];
+    const started = hours.map((hour) => 1783137600000 + hour * 3_600_000);
+    const { defaultEvents, axisEvents, seriesEvents } = await renderHistogram(
+      [values({ Started: started }, 'dateTimeAsIso')],
+      { bucketSize: 3_600_000, xTickRotate: -45 }
+    );
     expect(normalizeCanvasEvents([...axisEvents, ...seriesEvents])).toMatchCanvasSnapshot(defaultEvents, {
       width,
       height,

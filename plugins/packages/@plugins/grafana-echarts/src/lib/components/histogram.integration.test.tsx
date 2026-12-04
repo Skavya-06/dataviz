@@ -38,7 +38,7 @@ const values = (name: string, data: number[], config = {}): DataFrame =>
 const heights = values('Height', [152, 158, 160, 161, 165, 168, 170, 171, 175, 180, 181, 199, 201]);
 
 const renderHistogram = (frames: DataFrame[], options: Partial<PanelOptions> = {}) =>
-  renderBars(frames, { histogram: true, ...options });
+  renderBars(frames, { seriesType: 'histogram', ...options });
 
 /** The drawn bars, from left to right, then from bottom to top. */
 const sortedBars = (rects: DrawnRect[]) => [...rects].sort((a, b) => a.x - b.x || b.y - a.y);
@@ -118,6 +118,25 @@ describe('histogram mode against the core buckets', () => {
     expect(bars[1].x - bars[0].x).toBeCloseTo(3 * bars[0].width, 0);
   });
 
+  it('draws a bar of 1 px for a bucket that is thinner than 1 px', async () => {
+    // The zero bucket of a native histogram with the default zero threshold of Prometheus (2^-128).
+    const threshold = 2 ** -128;
+    const cells = toDataFrame({
+      meta: { type: DataFrameType.HeatmapCells },
+      fields: [
+        { name: 'xMax', type: FieldType.time, values: [1783137600000, 1783137600000, 1783137600000] },
+        { name: 'yMin', type: FieldType.number, values: [-threshold, 0.5, 1] },
+        { name: 'yMax', type: FieldType.number, values: [threshold, 1, 2] },
+        { name: 'count', type: FieldType.number, values: [500, 60, 120] },
+      ],
+    });
+    const bars = sortedBars(barRects((await renderHistogram([cells])).series));
+    expect(bars).toHaveLength(3);
+    expect(bars[0].width).toBeCloseTo(1, 5);
+    // The zero bucket has the highest count, so its bar is the highest.
+    expect(bars[0].height).toBeGreaterThan(bars[2].height);
+  });
+
   it('labels the x axis with the unit of the bucketed field', async () => {
     const frame = values('Latency', [120, 180, 250, 420], { unit: 'ms' });
     const { axis } = await renderHistogram([frame], { bucketSize: 100 });
@@ -157,8 +176,8 @@ describe('histogram mode against the core buckets', () => {
         },
       ],
     };
-    const shown = barRects((await renderBars(frames, { histogram: true, bucketSize: 10 })).series);
-    const hidden = barRects((await renderBars(frames, { histogram: true, bucketSize: 10 }, {}, hideB)).series);
+    const shown = barRects((await renderBars(frames, { seriesType: 'histogram', bucketSize: 10 })).series);
+    const hidden = barRects((await renderBars(frames, { seriesType: 'histogram', bucketSize: 10 }, {}, hideB)).series);
     expect(shown).toHaveLength(4);
     expect(hidden).toHaveLength(2);
   });
@@ -300,7 +319,7 @@ describe('histogram tooltip of overlapping bars, as the core cursor focus', () =
       frames: data,
       seriesType: 'bar',
       family: 'cartesian',
-      options: { histogram: true, bucketSize: 10, animation: { enabled: false } } as Partial<PanelOptions>,
+      options: { seriesType: 'histogram', bucketSize: 10, animation: { enabled: false } } as Partial<PanelOptions>,
     });
     const [x, y] = chart.convertToPixel({ seriesIndex: 0 }, [5, count]) as number[];
     await dispatch(chart, 'mousemove', x, y);

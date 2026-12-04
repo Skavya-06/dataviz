@@ -1,5 +1,79 @@
 # Changelog
 
+## [0.22.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.21.1...grafana-echarts-renderer/v0.22.0) (2026-12-04)
+
+
+### 🎉 Features
+
+* **cartesian:** support X tick rotation in Histogram mode ([#413](https://github.com/grafana/dataviz/issues/413)) ([#454](https://github.com/grafana/dataviz/issues/454)) ([f9f5846](https://github.com/grafana/dataviz/commit/f9f5846f1db3aee422efb853c46c132a53a6e743))
+* **echarts:** multivariate panel reads one-frame-per-series responses ([#500](https://github.com/grafana/dataviz/issues/500)) ([1afb744](https://github.com/grafana/dataviz/commit/1afb74412d1333de7c47eda1027c02c88a324504))
+
+## [0.21.1](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.21.0...grafana-echarts-renderer/v0.21.1) (2026-12-04)
+
+
+### 🐛 Bug Fixes
+
+* **cartesian:** make the Axis options work in Histogram mode ([#411](https://github.com/grafana/dataviz/issues/411)) ([#453](https://github.com/grafana/dataviz/issues/453)) ([c7c9d28](https://github.com/grafana/dataviz/commit/c7c9d2848870b3997c1458535cb842a365068849))
+
+## [0.21.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.20.0...grafana-echarts-renderer/v0.21.0) (2026-12-03)
+
+
+### 🎉 Features
+
+* **pie:** add standalone build, packaging, and release configuration ([5ddfba1](https://github.com/grafana/dataviz/commit/5ddfba11782138fa614688918bc2f42840b17d6a))
+
+
+### 🐛 Bug Fixes
+
+* **cartesian:** draw the buckets of a native histogram with a bucket below 0 ([#391](https://github.com/grafana/dataviz/issues/391)) ([#469](https://github.com/grafana/dataviz/issues/469)) ([395a9a5](https://github.com/grafana/dataviz/commit/395a9a52be078d9a22db8603f96a3cce42cd907d))
+* **deps:** update dependency @react-aria/focus to v3.22.1 ([#498](https://github.com/grafana/dataviz/issues/498)) ([4f0f966](https://github.com/grafana/dataviz/commit/4f0f9662e7d03bbe0a67af23b7712b634a1e58f0))
+* **echarts:** fetch a GeoJSON file again after a failed fetch ([#355](https://github.com/grafana/dataviz/issues/355)) ([d6485c3](https://github.com/grafana/dataviz/commit/d6485c3f400c64418348132843d165b9ae277ebd))
+* **pie:** allow release version bumps in webpack config test ([9c928e8](https://github.com/grafana/dataviz/commit/9c928e801858917071d0c989ef233838ee51288b))
+* **relations:** do not show the layout weight 1 for a null edge value ([#479](https://github.com/grafana/dataviz/issues/479)) ([32102e5](https://github.com/grafana/dataviz/commit/32102e5da2e28da8451b55d85863d57024d49323))
+* **renderer:** accept an installed peer version inside the peer range ([#504](https://github.com/grafana/dataviz/issues/504)) ([5d6a275](https://github.com/grafana/dataviz/commit/5d6a27550f0d879471a0f48c193df5566c1b3ae3))
+
+## [0.20.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.19.1...grafana-echarts-renderer/v0.20.0) (2026-12-03)
+
+
+### 🎉 Features
+
+* **cartesian:** make Histogram a Series type ([#407](https://github.com/grafana/dataviz/issues/407)) ([5dc9311](https://github.com/grafana/dataviz/commit/5dc9311dde80e63949c6ceee853b32382ef2850d))
+
+## [0.19.1](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.19.0...grafana-echarts-renderer/v0.19.1) (2026-12-03)
+
+
+### 🐛 Bug Fixes
+
+* **cartesian:** show the core icon and tooltip on the Line interpolation button ([#455](https://github.com/grafana/dataviz/issues/455)) ([8bf8ff5](https://github.com/grafana/dataviz/commit/8bf8ff576dd90b0a0d91acf7b0d677f239436e02))
+* **renderer:** add the calendar icons of the time picker ([#425](https://github.com/grafana/dataviz/issues/425)) ([5280d6c](https://github.com/grafana/dataviz/commit/5280d6c54f5b8510d404d0e29f4879a97c520a75))
+
+## [0.19.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.18.0...grafana-echarts-renderer/v0.19.0) (2026-12-03)
+
+
+### 🎉 Features
+
+* **echarts:** read every frame in the matrix heatmap and the hierarchy flat path ([#422](https://github.com/grafana/dataviz/issues/422)) ([104bf50](https://github.com/grafana/dataviz/commit/104bf506d444aa07bf16847283c39cf8e52eb907))
+* **stat:** presets supplier ([#283](https://github.com/grafana/dataviz/issues/283)) ([#431](https://github.com/grafana/dataviz/issues/431)) ([a8df15d](https://github.com/grafana/dataviz/commit/a8df15d2f3e3fd167b226cf712010854403869fe))
+
+
+### 🐛 Bug Fixes
+
+* **heatmap:** use the default color scheme ([#409](https://github.com/grafana/dataviz/issues/409)) ([538f24e](https://github.com/grafana/dataviz/commit/538f24eef5c869c56fb2b96d7a81d93f7a99b6e6))
+
+## [0.18.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.17.0...grafana-echarts-renderer/v0.18.0) (2026-12-03)
+
+
+### 🎉 Features
+
+* **multivariate:** add a use-case dashboard with real datasource queries ([#424](https://github.com/grafana/dataviz/issues/424)) ([ea5e93a](https://github.com/grafana/dataviz/commit/ea5e93a8f71fac9725b1620e6ad2b823a43c4f72))
+* **renderer:** show the moved time range during a pan ([#403](https://github.com/grafana/dataviz/issues/403)) ([d64d6db](https://github.com/grafana/dataviz/commit/d64d6db0951ead5e412e1e631d0f9afac4048d92))
+
+
+### 🐛 Bug Fixes
+
+* **deps:** patch cross-spawn and websocket-driver, update react and pin test deps ([#421](https://github.com/grafana/dataviz/issues/421)) ([99abd4d](https://github.com/grafana/dataviz/commit/99abd4d2534d858d68cab30f6573c539209f81a4))
+* **renderer:** show the panel message in the data issue view ([#252](https://github.com/grafana/dataviz/issues/252)) ([#408](https://github.com/grafana/dataviz/issues/408)) ([e6ce274](https://github.com/grafana/dataviz/commit/e6ce27484b5b8024f90a91f15a23af39b84c263a))
+
 ## [0.17.0](https://github.com/grafana/dataviz/compare/grafana-echarts-renderer/v0.16.0...grafana-echarts-renderer/v0.17.0) (2026-12-02)
 
 

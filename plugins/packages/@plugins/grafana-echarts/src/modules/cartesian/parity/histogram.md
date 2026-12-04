@@ -1,7 +1,7 @@
 # Histogram editor option parity
 
-Covers the Histogram mode of the ECharts **Cartesian** module ([../module.tsx](../module.tsx)): the `histogram`
-switch, compared with the core Grafana **Histogram** panel
+Covers the `histogram` Series type of the ECharts **Cartesian** module ([../module.tsx](../module.tsx)), compared
+with the core Grafana **Histogram** panel
 ([`public/app/plugins/panel/histogram/module.tsx`](https://github.com/grafana/grafana/blob/main/public/app/plugins/panel/histogram/module.tsx)).
 Tested with Grafana 13.2.
 
@@ -15,7 +15,11 @@ The panel keeps the raw frames. At each render, it makes the buckets with the st
 
 The user transformations of the panel run before the buckets, because Grafana gives the transformed frames to the
 panel. Each bucket is one bar from its lower bound to its upper bound, on a linear x axis. The bars are an ECharts
-`custom` series (`lib/echarts/options/histogram.ts`). When the switch is on, the Series type is ignored.
+`custom` series (`lib/echarts/options/histogram.ts`). A field override of the Series type has no effect.
+
+The panel has no migration from the older `histogram` switch, because the panel plugin is not released. The
+Renderer reads `histogram: true` of a viz spec as the Series type `histogram` (`src/renderer/histogramOption.ts`),
+because the `histogram` chart row of the contract sets it.
 
 When the first two buckets have different sizes, the x axis is a log axis with base 2, as core `useLogScale`. The
 exponential buckets of a Prometheus native histogram (a sparse heatmap-cells frame) are such buckets. The range is
@@ -33,14 +37,15 @@ gdev Histogram dashboard next to a core Histogram twin. The tests are
 
 ## Panel options
 
-| Core Grafana option | ECharts equivalent                                                            | Status    |
-| ------------------- | ----------------------------------------------------------------------------- | --------- |
-| Bucket count        | `bucketCount`, given to `buildHistogram`. A value of 0 uses the default       | Supported |
-| Bucket size         | `bucketSize`, given to `buildHistogram`. A value of 0 uses the automatic size | Supported |
-| Bucket offset       | `bucketOffset`, given to `buildHistogram`                                     | Supported |
-| Combine series      | `combine`: one `Count` series                                                 | Supported |
-| Legend              | Legend options of the panel. The calcs reduce the raw values of each field    | Supported |
-| Tooltip             | "Bucket" header with the range, and the counts. Hidden mode draws no tooltip  | Supported |
+| Core Grafana option | ECharts equivalent                                                            | Status       |
+| ------------------- | ----------------------------------------------------------------------------- | ------------ |
+| Bucket count        | `bucketCount`, given to `buildHistogram`. A value of 0 uses the default       | Supported    |
+| Bucket size         | `bucketSize`, given to `buildHistogram`. A value of 0 uses the automatic size | Supported    |
+| Bucket offset       | `bucketOffset`, given to `buildHistogram`                                     | Supported    |
+| Combine series      | `combine`: one `Count` series                                                 | Supported    |
+| Legend              | Legend options of the panel. The calcs reduce the raw values of each field    | Supported    |
+| Tooltip             | "Bucket" header with the range, and the counts. Hidden mode draws no tooltip  | Supported    |
+| —                   | "X tick rotation" (`xTickRotate`): rotates the bucket labels on the x axis    | ECharts-only |
 
 ## Field config
 
@@ -61,6 +66,30 @@ core defaults (Off, 80 and 1). The fields of one stacking group have the same mo
 `getStackingGroups`. The count axis is 0 to 100% only when each shown field stacks with 100%. The gradients of
 Opacity and Hue go from the top to the bottom of the plot, as core `gradientFills.ts`.
 
+## Axis options
+
+Core Histogram has no Axis options. The cartesian panel has the Axis options of core Time series, and the
+histogram mode uses them for the count axis. All series are on one count axis. As the fields of one unit in the
+other modes (`buildCartesianYAxes`), the Placement of the first field that has one (not Auto) sets the side, and
+the first count field sets the other options. Thus an override of Label on a second series does nothing.
+
+| Axis option                                | Histogram mode                                                             | Status    |
+| ------------------------------------------ | -------------------------------------------------------------------------- | --------- |
+| Placement                                  | The count axis on the left (Auto, Left) or on the right. Hidden draws none | Supported |
+| Label                                      | The name of the count axis                                                 | Supported |
+| Width                                      | The maximum width of the tick labels. A longer label is cut                | Supported |
+| Show grid lines                            | The grid lines of the count axis. Auto shows them                          | Supported |
+| Color                                      | Series: the axis has the color of the first series                         | Supported |
+| Show border                                | The line and the ticks of the count axis                                   | Supported |
+| Soft max                                   | The count axis includes the value. Not with only 100% stacking             | Supported |
+| Scale (with Log base and Linear threshold) | A log axis cannot draw a bar, because each bar starts at 0                 | Hidden    |
+| Centered zero                              | A count is never negative, so the axis has nothing below 0                 | Hidden    |
+| Soft min                                   | The count axis starts at 0, and a count is never less than 0               | Hidden    |
+
+Grafana 13.3 and later give the panel options to the field config editor, so the hidden options do not show there
+(`hideAxisConfigInHistogram`). In Grafana before 13.3, the three hidden options stay in the editor and do nothing.
+The field Min and Max are the x range, not the range of the count axis (see Field config).
+
 ## Known differences
 
 - Core pads the count axis above the highest bar. The ECharts count axis ends at the highest bar.
@@ -74,8 +103,13 @@ Opacity and Hue go from the top to the bottom of the plot, as core `gradientFill
 - The x axis has 50 ticks or fewer before the plot width is known.
 - Buckets of different sizes with a lower bound of 0 or less stay on a linear x axis, because a log axis cannot
   draw them. Core sets the log axis for them.
-- A native histogram (a heatmap-cells frame) with a bucket that starts below 0 does not draw correctly. For such a
-  frame, `getHistogramFields` of `@grafana/data` gives 1000 buckets that go between the two bounds of the first
-  bucket, and no other bucket. The panel draws them as one bar across the plot. Core draws an empty plot.
+- For a native histogram (a heatmap-cells frame) with a bucket that starts below 0, the panel draws each bucket of
+  the data on a linear x axis. Core draws an empty plot, because `getHistogramFields` of `@grafana/data` gives 1000
+  buckets that go between the two bounds of the first bucket, and no other bucket. Prometheus gives such a frame:
+  the zero bucket is from the negative zero threshold to the positive zero threshold, and negative values have
+  negative buckets. The Prometheus data source copies each bucket to `yMin` and `yMax`. On the linear x axis, the
+  small exponential buckets are too thin to read: with buckets from 0.001 to 64, one zero bucket puts 8 of 16
+  buckets in about 2 px at the left edge. A bar is 1 px wide or more, so the zero bucket shows with the default
+  zero threshold (2^-128) also.
 - Gradient mode Scheme draws the color at the fill opacity. Core draws a gradient of the color scheme on the
   count axis.

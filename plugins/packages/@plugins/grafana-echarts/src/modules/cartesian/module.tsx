@@ -24,7 +24,11 @@ import { addCartesianBarWidthOptions } from 'lib/grafana/editor/cartesian/bar-wi
 import { addCartesianBarsIncludeZeroOptions } from 'lib/grafana/editor/cartesian/bars-include-zero';
 import { addCartesianFillBelowToFieldConfig } from 'lib/grafana/editor/cartesian/fill-below-to';
 import { addCartesianFillOpacityOptions } from 'lib/grafana/editor/cartesian/fill-opacity';
-import { addCartesianHistogramFieldConfig, addCartesianHistogramOptions } from 'lib/grafana/editor/cartesian/histogram';
+import {
+  addCartesianHistogramFieldConfig,
+  addCartesianHistogramOptions,
+  hideAxisConfigInHistogram,
+} from 'lib/grafana/editor/cartesian/histogram';
 import { addCartesianSeriesStyleFieldConfig } from 'lib/grafana/editor/cartesian/series-style';
 import { addCartesianLineWidthOptions } from 'lib/grafana/editor/cartesian/line-width';
 import { addCartesianPointSizeOptions } from 'lib/grafana/editor/cartesian/point-size';
@@ -117,6 +121,8 @@ export const plugin = new PanelPlugin<PanelOptions, EChartsGraphFieldConfig>(mak
       // onto one y-axis per distinct unit, so the first field of a unit sets it.
       // https://grafana.com/developers/plugin-tools/how-to-guides/panel-plugins/custom-panel-option-editors
       commonOptionsBuilder.addAxisConfig(builder, {});
+      // The histogram mode draws no log axis, no centered zero and no soft min. See `getCountAxisField`.
+      hideAxisConfigInHistogram(builder);
 
       // Core "Transform: Negative Y": the series draws below zero, and its
       // tooltip and value labels keep the field value. See `isNegativeY`.
@@ -194,8 +200,8 @@ export const plugin = new PanelPlugin<PanelOptions, EChartsGraphFieldConfig>(mak
     // per-field override above can still switch individual single-value fields).
     // 'Auto' resolves the best type from the data (see `resolveAutoSeriesType`).
     // Options are data-aware: when the frames are shaped for a multi-value type
-    // (candlestick OHLC / boxplot five-number summary) only candlestick/boxplot
-    // are offered; otherwise every render type. This is the only
+    // (candlestick OHLC / boxplot five-number summary) only candlestick/boxplot/histogram
+    // are offered; otherwise every render type. The two lists have `histogram`: it needs only number fields. This is the only
     // control that writes the panel-level `options.seriesType`, so it also lets a
     // provisioned candlestick/boxplot panel switch to another cartesian type.
     builder.addSelect<SeriesTypeOption, SelectFieldConfigSettings<SeriesTypeOption>>({
@@ -220,7 +226,7 @@ export const plugin = new PanelPlugin<PanelOptions, EChartsGraphFieldConfig>(mak
     // and "Color by field".
     addCartesianBarChartOptions(builder);
 
-    // Core Histogram options: the Histogram switch and the bucket options.
+    // Core Histogram options: the bucket options of the `histogram` series type.
     addCartesianHistogramOptions(builder);
 
     // Value labels — Default-tier "Show values" (Bar-chart parity) + Advanced

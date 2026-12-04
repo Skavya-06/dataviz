@@ -113,7 +113,7 @@ jobs:
       - name: Compatibility check
         id: compat
         continue-on-error: true
-        uses: grafana/plugin-actions/is-compatible@4698961fa64137fcac207108397ebe8a738a33d1 # is-compatible/v1.0.3
+        uses: grafana/plugin-actions/is-compatible@3ead4fe1bf6b7b8f6905513d0b8c986f4bc4754a # is-compatible/v1.1.0
         with:
           module: ${{ steps.module.outputs.path }}
           comment-pr: 'no'
@@ -165,17 +165,38 @@ jobs:
           name: levitate-${{ matrix.target.id }}
           path: levitate-report
 
+      # Cuts comment noise: a lockfile or CI change selects every package, and
+      # the hit is then usually one the plugin already had. Not a proof: a
+      # @shared change can add a hit and gets only the warning annotation.
+      # Inline, not a .github/scripts file: this job checks out nothing.
+      - name: Check whether the PR touches the plugin
+        id: touched
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIR: ${{ matrix.target.dir }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # Without the file list, comment as if the PR touches the plugin:
+          # an extra comment costs less than a hidden one.
+          if ! files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')"; then
+            echo "::warning title=Grafana API compatibility::could not list the files of PR $PR, so the levitate comment is not limited to PRs that touch the plugin"
+            echo "yes=true" >>"$GITHUB_OUTPUT"
+          elif grep -q "^$DIR/" <<<"$files"; then
+            echo "yes=true" >>"$GITHUB_OUTPUT"
+          fi
+
       - name: Comment compatibility report
-        if: hashFiles('levitate-report/comment.md') != ''
+        if: steps.touched.outputs.yes == 'true' && hashFiles('levitate-report/comment.md') != ''
         continue-on-error: true
         uses: marocchino/sticky-pull-request-comment@773744901bac0e8cbb5a0dc842800d45e9b2b405 # v2.9.4
         with:
           header: levitate-${{ matrix.target.id }}
           path: levitate-report/comment.md
 
-      # A later clean run removes this plugin's earlier report, so it can't go stale.
+      # A later clean run removes this plugin's earlier report, so it can't go
+      # stale. So does a run where the PR no longer touches the plugin.
       - name: Remove stale compatibility report
-        if: hashFiles('levitate-report/clean') != ''
+        if: hashFiles('levitate-report/clean') != '' || (steps.touched.outputs.yes != 'true' && hashFiles('levitate-report/comment.md') != '')
         continue-on-error: true
         uses: marocchino/sticky-pull-request-comment@773744901bac0e8cbb5a0dc842800d45e9b2b405 # v2.9.4
         with:
@@ -183,7 +204,8 @@ jobs:
           delete: true
 
   e2e:
-    name: e2e (${{ matrix.package.pkg }})
+    # The script name tells the runs of one package apart. The default run is `e2e (<package>)`.
+    name: ${{ matrix.package.run }} (${{ matrix.package.pkg }})
     needs: discover
     if: needs.discover.outputs.e2e != '[]'
     permissions:
@@ -202,3 +224,4 @@ jobs:
       plugin-id: ${{ matrix.package.id }}
       script: ${{ matrix.package.script }}
       compose: ${{ matrix.package.compose }}
+      e2e-script: ${{ matrix.package.run }}

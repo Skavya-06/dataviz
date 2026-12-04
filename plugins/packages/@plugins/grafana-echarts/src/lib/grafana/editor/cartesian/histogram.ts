@@ -1,26 +1,21 @@
 import { type FieldConfigEditorBuilder, histogramFieldInfo, type PanelOptionsEditorBuilder } from '@grafana/data';
 import { commonOptionsBuilder } from '@grafana/ui';
-import { histogramCategoryName, histogramPath } from 'editor/cartesian';
+import { histogramCategoryName } from 'editor/cartesian';
+import { seriesTypePath } from 'editor/constants';
 import { type EChartsGraphFieldConfig } from 'editor/types';
 import { type PanelOptions } from 'types';
 
-const isHistogram = (options: PanelOptions) => options.histogram === true;
+const isHistogram = (options: PanelOptions) => options[seriesTypePath] === 'histogram';
 
 /**
- * Register the "Histogram" switch and the bucket options of the core Histogram panel: Bucket count, Bucket size,
- * Bucket offset and Combine series. The names and descriptions are the core texts of `histogramFieldInfo`. Rendered
- * by `buildHistogramOption`.
+ * Register the bucket options of the core Histogram panel: Bucket count, Bucket size, Bucket offset and Combine
+ * series. They show when the series type is `histogram`. The names and descriptions are the core texts of
+ * `histogramFieldInfo`. Rendered by `buildHistogramOption`.
  * https://grafana.com/developers/plugin-tools/reference/panel-options
  */
 export function addCartesianHistogramOptions(builder: PanelOptionsEditorBuilder<PanelOptions>) {
   const category = [histogramCategoryName];
   builder
-    .addBooleanSwitch({
-      path: histogramPath,
-      name: 'Histogram',
-      category,
-      description: 'Draw the bucket counts of the numeric fields, as the core Histogram panel. Series type is ignored.',
-    })
     .addNumberInput({
       path: 'bucketCount',
       name: histogramFieldInfo.bucketCount.name,
@@ -56,9 +51,37 @@ export function addCartesianHistogramOptions(builder: PanelOptionsEditorBuilder<
     });
 }
 
+/** The Axis options that the histogram mode does not use: Scale (with Log base and Linear threshold), Centered zero and Soft min. */
+const AXIS_PATHS_HIDDEN_IN_HISTOGRAM = ['scaleDistribution', 'axisCenteredZero', 'axisSoftMin'];
+
+/** True for the panel options of the histogram mode. The editor context gives the options as `unknown`. */
+const isHistogramContext = (options: unknown) =>
+  typeof options === 'object' &&
+  options !== null &&
+  seriesTypePath in options &&
+  options[seriesTypePath] === 'histogram';
+
+/**
+ * Hide the Axis options that the histogram mode does not use. Call it after `addAxisConfig`.
+ * Grafana 13.3 and later give the panel options to `showIf` and `showIfOverride`. Before 13.3 there is no
+ * context, so the options stay in the editor.
+ * https://grafana.com/developers/plugin-tools/how-to-guides/panel-plugins/add-support-for-field-config
+ */
+export function hideAxisConfigInHistogram(builder: FieldConfigEditorBuilder<EChartsGraphFieldConfig>) {
+  for (const item of builder.getItems()) {
+    if (!AXIS_PATHS_HIDDEN_IN_HISTOGRAM.includes(item.id)) {
+      continue;
+    }
+    const showIf = item.showIf;
+    item.showIf = (config, data, annotations, context) =>
+      !isHistogramContext(context?.options) && (showIf ? showIf(config, data, annotations, context) : true);
+    item.showIfOverride = (context) => !isHistogramContext(context.options);
+  }
+}
+
 /**
  * Register the field settings of the core Histogram panel: Stacking (with a group in an override), Line width
- * and Fill opacity. The histogram mode reads them from each field (`getHistogramFieldStyles`). The
+ * and Fill opacity. The `histogram` series type reads them from each field (`getHistogramFieldStyles`). The
  * time series and category modes read Line width and Fill opacity per field (`resolveFieldStyleOptions`).
  * They have no default value. Thus a panel with no field setting keeps its panel options (`stacking`,
  * `barFillOpacity` and `lineWidth`). Gradient mode is registered by `addCartesianSeriesStyleFieldConfig`.

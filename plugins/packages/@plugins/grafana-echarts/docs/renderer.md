@@ -22,7 +22,7 @@ The module has three exports. Their types are in `renderer-api.d.ts` of the cont
 - If the App gives `onMessage`, the pinned tooltip shows Ask in chat for the selected field. A click sends the series name, labels, query ID and point to the App. A message holds one field. For a point with more than one field, for example a candlestick, the message holds the first field of the tooltip. A state timeline tooltip that shows all the lanes has no Ask in chat. A point that has no value in the tooltip has none also, for example a node that shows only its edges.
 - If the App gives `onAnnotate`, a chart with a time axis shows the Add annotation UI: the Add annotation button of the pinned tooltip, and a click or a drag with Ctrl or Cmd held down. Each save sends a request with a new `id`, the `time`, the `timeEnd` of a range, the `text` and the `tags`. The form is busy until `setAnnotated` gives the result of that `id`, or until `annotateTimeoutMs` passes. After `setAnnotated(id, true)`, the chart shows the annotation until `destroy`, also after an `update`. After a failed save or a timeout, the form stays open with its text and shows the message of `states.json`. Cancel or the Escape key closes the form. A click out of the form does not close it. Thus the form is 300 px wide (`HOSTED_FORM_WIDTH_PX`), not the 460 px of the Grafana panel: it leaves a part of the plot area free for the Ctrl or Cmd click that moves it.
 
-Drag across the plot to zoom in. Double-click the plot to zoom out. Drag the time axis labels to pan. Pan sends one request when the drag ends. The Renderer ignores time range actions while a request runs.
+Drag across the plot to zoom in. Double-click the plot to zoom out. Drag the time axis labels to pan. The time axis moves during the drag. Pan sends one request when the drag ends. If the request fails, the time axis goes back. The Renderer ignores time range actions while a request runs.
 
 The renderer omits Reset time range in both toolbar and chart-only views. Without `onRefresh`, zoom and pan
 stay within the supplied data; double-click zooms out within that data.
@@ -49,7 +49,7 @@ The Renderer does not bundle React or the Grafana UI packages. The App gives the
 - `@grafana/data`
 - `@emotion/css`
 
-The build writes a `package.json` next to the bundle. Its `peerDependencies` list these packages, with caret ranges of the versions in the package `package.json`. All other code is in the bundle, for example ECharts, rxjs and `@grafana/i18n`. The bundle has no `@grafana/runtime` module: the build replaces `src/lib/grafana/GrafanaPanelServices.tsx`, the only entry point of the panel code to it, with `src/renderer/GrafanaPanelServices.tsx`.
+The build writes a `package.json` next to the bundle. Its `peerDependencies` list these packages, with the caret ranges of `src/renderer/renderer.package.json`. The lowest version of a range is the oldest version that the App can give, so a person sets it: to change it, edit that file. The check only requires that each range accepts the version in the package `package.json`, so a Renovate update inside the range needs no edit. All other code is in the bundle, for example ECharts, rxjs and `@grafana/i18n`. The bundle has no `@grafana/runtime` module: the build replaces `src/lib/grafana/GrafanaPanelServices.tsx`, the only entry point of the panel code to it, with `src/renderer/GrafanaPanelServices.tsx`.
 
 ## Local development
 
@@ -136,6 +136,7 @@ The `charts` come from the checked-in `src/renderer/chartOptions.json`. `src/ren
 - The `schema` comes from the editor of the option: a switch is a `boolean`, a select or a radio is an `enum` of its values, and a number input or a slider is a number with its limits.
 - The `description` is the description of the option in the editor. An option with no description gets its category and its name.
 - `LEFT_OUT` lists each registered option that the file leaves out, with the reason (`delivery.17`). The file also leaves out the options that the chart row sets.
+- The file has no `histogram` option. The Renderer draws a saved viz spec with `histogram: true` as `seriesType: "histogram"` (`migrateHistogramOption`), and reads a chart row with `histogram: true` the same way.
 
 `chartOptions.test.ts` fails if `chartOptions.json` is not equal to that content, or if a registered option is not in the file and has no reason (`delivery.19`). `pnpm run test:ci` and `pnpm run check:renderer` run it. `check:renderer` also makes sure that the built file validates against `chart-options.schema.json` of the contract, that each `default` validates against its `schema`, and that `panels` has the version of each panel (`delivery.20`, `delivery.24`).
 
@@ -169,7 +170,7 @@ Each chart:
 
 The charts of the cartesian panel (`timeseries`, `barchart`, `histogram`, `candlestick`):
 
-- The series options of the panel: `seriesType`, `histogram`, `lineWidth`, `fillOpacity`, `barFillOpacity`, `pointSize`, `barsIncludeZero` and `performance.showPoints`. A core panel has them as field options with other values, or does not have them.
+- The series options of the panel: `seriesType`, `lineWidth`, `fillOpacity`, `barFillOpacity`, `pointSize`, `barsIncludeZero` and `performance.showPoints`. A core panel has them as field options with other values, or does not have them.
 - `stacking` in a `timeseries`, a `histogram` and a `candlestick`. Core Time series and core Histogram have it as the field option `custom.stacking`, an object. Core Candlestick does not have it.
 - `custom.seriesType`, `custom.stackSeries` and `custom.stackGroup`: no core panel has them.
 - `custom.stacking` in a `timeseries`, a `barchart` and a `candlestick`: nobody compared how the panel reads it with the core panel.
@@ -177,6 +178,7 @@ The charts of the cartesian panel (`timeseries`, `barchart`, `histogram`, `candl
 - `custom.pointSize`: with no value, the Renderer and core Time series draw points of different sizes. The other core panels do not have it.
 - The bar options in a `timeseries` and a `candlestick`: `orientation`, `fullHighlight`, `colorByField`, `showValues`, `barWidth`, `barRadius`, `xTickRotate`, `xTickLabelSpacing` and `text.valueSize`. The two core panels do not draw bars from these options.
 - `barWidth`, `barRadius` and `xTickRotate` in a `barchart`: core Bar chart has other units or another name, and nobody compared them.
+- `xTickRotate` in a `histogram`: core Histogram does not have it.
 - The line options in a `barchart`, a `histogram` and a `candlestick`: `custom.transform`, `custom.lineStyle`, `custom.spanNulls`, `custom.fillBelowTo`, `custom.lineInterpolation` and `custom.showPoints`. Core Bar chart and core Histogram do not have them, and nobody compared them with core Candlestick.
 - `custom.lineWidth`, `custom.fillOpacity` and `custom.gradientMode` in a `barchart` and a `candlestick`: the cartesian panel applies them to lines, and core Bar chart applies them to bars.
 
@@ -229,7 +231,7 @@ The Jest tests are in `src/renderer/`, and `pnpm run test:ci` runs them. They re
 
 The sandbox test is in `tests-renderer/`. It draws the Renderer in `<iframe sandbox="allow-scripts">` with the default content security policy of MCP Apps, and Playwright blocks all network requests. The test App in `scripts/renderer-harness/app.mjs` bundles the peers with the built Renderer, as the App of mcp-grafana does. Run it with `pnpm run test:renderer-sandbox`. It needs Playwright Chromium (`pnpm exec playwright install chromium`) and no Grafana server.
 
-The test App fills the icon cache from `icons.json` before `render`, as the App does. Then the test draws each fixture set in the states of `delivery.8`: with and with no `onRefresh`, 480 px wide, with `toolbarStart` with and with no `onRefresh`, with a tooltip open and pinned, with the color picker of a legend series open, and with the time picker open. The zoom controls show with no interaction. The test fails on each icon request, and names the icon: add it to `src/renderer/iconList.json`. The test finds only the icons of these states.
+The test App fills the icon cache from `icons.json` before `render`, as the App does. Then the test draws each fixture set in the states of `delivery.8`: with and with no `onRefresh`, 480 px wide, with `toolbarStart` with and with no `onRefresh`, with a tooltip open and pinned, with the color picker of a legend series open, and with the time picker open on the calendar of its Absolute tab. The zoom controls show with no interaction. The test fails on each icon request, and names the icon: add it to `src/renderer/iconList.json`. The test finds only the icons of these states.
 
 `pnpm run renderer:shots` writes a PNG of each fixture set to `.renderer-shots/`. Use it to look at the charts. It is not a test.
 

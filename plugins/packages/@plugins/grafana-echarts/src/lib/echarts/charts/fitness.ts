@@ -26,6 +26,7 @@ import {
 } from 'lib/echarts/charts/suggestionLimits';
 import { isFlameGraphFrame } from 'lib/echarts/converters/hierarchy';
 import { resolveMultiValueSeriesType } from 'lib/echarts/converters/multiValueCartesian';
+import { seriesToWideFrame } from 'lib/echarts/converters/multivariate';
 import { isNumberField, isTimeField } from 'lib/grafana/narrowing';
 
 /**
@@ -409,10 +410,10 @@ export const scorePartToWhole = (summary: PanelDataSummary): VisualizationSugges
  * supplier used to do, in a copy that had already drifted).
  *
  * **It cannot share part-to-whole's shape tolerance, though.** This family has no
- * `reduceOptions`: `frameToHierarchy`'s flat path calls `frameToCategorical` and
- * emits one node per *row*, labelled by the string field or the row index. So where
+ * `reduceOptions`: the flat path of `frameToHierarchy` emits one node per *row* of
+ * each frame, labelled by the string field or the name of the series. So where
  * a pie reduces a five-series time series to five slices, a treemap over the same
- * data would draw one node per timestamp named `"0"`, `"1"`, … — hence the explicit
+ * data would draw one node per timestamp, each with the name of its series — hence the explicit
  * `isSnapshotShape` gate here, which keeps a time dimension out.
  *
  * Both flame-graph signals are checked. `meta.preferredVisualisationType` is
@@ -437,7 +438,9 @@ export const scoreHierarchy = (summary: PanelDataSummary): VisualizationSuggesti
  * `frameToMultivariate` reads one frame: each number field is one axis and each
  * row is one polygon/polyline. So the gate reads that frame only, and needs it to
  * be the only frame with a number field — a response of several frames would
- * score on fields the chart never draws. Requiring a snapshot shape keeps dense
+ * score on fields the chart never draws. The exception is the series shape (one
+ * frame for each series, see `seriesToWideFrame`), which the chart reads as one
+ * wide frame. Requiring a snapshot shape keeps dense
  * time series out on shape alone. The axis ceiling matters: a 500-series
  * Prometheus instant response as one wide frame is 500 number fields, which
  * `MULTIVARIATE_MAX_AXES` withholds.
@@ -449,7 +452,17 @@ export const scoreMultivariate = (summary: PanelDataSummary): VisualizationSugge
   if (!isSnapshotShape(summary)) {
     return undefined;
   }
-  const numericFrames = framesOf(summary).filter((frame) => frame.fields.some(isNumberField));
+  // The series shape counts as its one wide frame, so the bounds below also hold for it: a response of
+  // hundreds of series has hundreds of rows.
+  // More number fields than the two bounds multiplied cannot fit in either shape, so no frame is built.
+  if ((summary.fieldCountByType(FieldType.number) ?? 0) > MULTIVARIATE_MAX_AXES * MULTIVARIATE_MAX_SERIES) {
+    return undefined;
+  }
+  const wide = seriesToWideFrame(framesOf(summary));
+  if (wide === 'too-large') {
+    return undefined;
+  }
+  const numericFrames = wide ? [wide] : framesOf(summary).filter((frame) => frame.fields.some(isNumberField));
   if (numericFrames.length !== 1) {
     return undefined;
   }
