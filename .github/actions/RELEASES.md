@@ -205,7 +205,7 @@ and publishes it. It creates no tag or GitHub release.
   once: publishing `main` again without a version bump fails as a conflict.
 - **`cd.yml` builds from a plugin directory** by running `lint`, `typecheck`, `test:ci` and `build` there and
   reading `dist/`. For relations that directory is `src/modules/relations`, whose `package.json` scripts pass
-  the work to the echarts package, and whose `build` copies the standalone build into `dist/` there. It also
+  the work to the echarts package, and whose `build` writes the standalone build directly into `dist/` there. It also
   carries the `packageManager` and `.nvmrc` that `cd.yml` reads, synced to the workspace root. The app build
   leaves that `dist/` and `package.json` out.
 - **`cd.yml`'s plugin validator is off.** It compares the zip with the plugin directory's source, and that

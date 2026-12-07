@@ -168,13 +168,6 @@ for pkg_json in "$root"/*/package.json; do
 			continue
 		fi
 		actual_id="$(jq -r '.id // ""' "$dir/$plugin_json")"
-		if jq -e ".[$i] | has(\"manifest\")" <<<"$declared" >/dev/null; then
-			if ! effective="$(jq ".[$i]" <<<"$declared" | node "$(dirname "$0")/../../scripts/target-manifest.cjs" "$dir/$plugin_json")"; then
-				error "$source_file" "target $id: invalid manifest overrides"
-				continue
-			fi
-			actual_id="$(jq -r '.id' <<<"$effective")"
-		fi
 		if [ "$actual_id" != "$id" ]; then
 			error "$source_file" "target $id: $plugin_json has id '$actual_id'"
 			continue
@@ -184,8 +177,8 @@ for pkg_json in "$root"/*/package.json; do
 			continue
 		fi
 
-		targets="$(jq -c --arg dir "$dir" --arg pkg "$pkg" --arg id "$id" --arg script "$script" --arg pj "$plugin_json" --argjson args "$args" --argjson overrides "$(jq -c ".[$i].manifest // null" <<<"$declared")" \
-			'. + [{dir: $dir, pkg: $pkg, id: $id, script: $script, plugin_json: $pj, touched: true} + (if $args == [] then {} else {args: $args} end) + (if $overrides == null then {} else {manifest: $overrides} end)]' <<<"$targets")"
+		targets="$(jq -c --arg dir "$dir" --arg pkg "$pkg" --arg id "$id" --arg script "$script" --arg pj "$plugin_json" --argjson args "$args" \
+			'. + [{dir: $dir, pkg: $pkg, id: $id, script: $script, plugin_json: $pj, touched: true} + (if $args == [] then {} else {args: $args} end)]' <<<"$targets")"
 	done
 
 	if jq -e 'has("releases")' <<<"$config" >/dev/null; then

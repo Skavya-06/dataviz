@@ -26,7 +26,7 @@ script_args=()
 while IFS= read -r arg; do
 	script_args+=("$arg")
 done < <(jq -r '.[]' <<<"${SCRIPT_ARGS:-[]}")
-pnpm --filter "$PKG" run "$SCRIPT" "${script_args[@]}" "$@"
+pnpm --filter "$PKG" run "$SCRIPT" ${script_args[@]+"${script_args[@]}"} "$@"
 
 if [ -z "${ID:-}" ]; then
 	exit 0

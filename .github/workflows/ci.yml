@@ -43,6 +43,8 @@ jobs:
       - name: Check standalone adapters
         working-directory: .
         run: node plugins/packages/@plugins/grafana-echarts/scripts/sync-standalone.mjs --check
+      # Cached results require task inputs to cover every file read.
+      # Keep turbo's default package inputs plus globalDependencies.
       - name: Cache turbo results
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
