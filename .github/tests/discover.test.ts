@@ -81,6 +81,17 @@ describe('discover-plugins/discover.sh', () => {
 			);
 		});
 
+		test('rejects target arguments containing a line break', (t) => {
+			const root = tempDir(t);
+			mkPkg(root, 'p', {
+				id: 'p-panel',
+				pluginCi: { targets: [{ id: 'p-panel', script: 'build', args: ['relations\nextra'], pluginJson: 'src/plugin.json' }] },
+			});
+			const result = discover(root);
+			assert.notEqual(result.status, 0);
+			assert.match(result.stderr, /args must be strings without control characters/);
+		});
+
 		test('a plugin-ci.json with only e2e keeps the implicit target', (t) => {
 			const root = tempDir(t);
 			mkPkg(root, 'p', { id: 'p-panel', pluginCi: { e2e: { url: 'http://127.0.0.1:4000' } } });

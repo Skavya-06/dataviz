@@ -317,4 +317,4 @@ aggregate with service `dataviz`, suite `dataviz/coverage`, package
 
 ### Standalone commands
 
-Declare a target with its source manifest, `script: "build:standalone"`, positional `args: ["<target-id>"]`, and `standalone` metadata (key, README, optional server compose file and port). Run `node plugins/packages/@plugins/grafana-echarts/scripts/sync-standalone.mjs` from the repository root. From the package, use `pnpm run build:standalone <id-or-key>`, `package:standalone`, `archive:standalone`, or `server:standalone` with that same argument. No per-target root script or webpack branch is required.
+Declare a target with its source manifest, `script: "build:standalone"`, positional `args: ["<target-id>"]`, and `standalone` metadata (key, README, optional server compose file and port). Run `node plugins/packages/@plugins/grafana-echarts/scripts/check-standalone.mjs` from the repository root. From the package, use `pnpm run build:standalone <id-or-key>`, `package:standalone`, `archive:standalone`, or `server:standalone` with that same argument. No per-target root script or webpack branch is required.

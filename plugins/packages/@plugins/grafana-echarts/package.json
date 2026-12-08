@@ -38,7 +38,8 @@
     "build:standalone": "node scripts/standalone.mjs build",
     "package:standalone": "node scripts/standalone.mjs package",
     "archive:standalone": "node scripts/standalone.mjs archive",
-    "server:standalone": "node scripts/standalone.mjs server"
+    "server:standalone": "node scripts/standalone.mjs server",
+    "server:e2e:nightly": "pnpm run build:standalone relations && GRAFANA_IMAGE=grafana GRAFANA_VERSION=nightly docker compose -f docker-compose-relations.yaml build --pull && GRAFANA_IMAGE=grafana GRAFANA_VERSION=nightly GRAFANA_PORT=${GRAFANA_PORT:-4002} GF_FEATURE_TOGGLES_ENABLE=grafana.panelPluginTransformations pnpm run server:standalone relations --pull always"
   },
   "author": "Grafana",
   "license": "Apache-2.0",

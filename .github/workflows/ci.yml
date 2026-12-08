@@ -42,7 +42,7 @@ jobs:
         run: plugins/node_modules/.bin/tsc -p .github/tests
       - name: Check standalone adapters
         working-directory: .
-        run: node plugins/packages/@plugins/grafana-echarts/scripts/sync-standalone.mjs --check
+        run: node plugins/packages/@plugins/grafana-echarts/scripts/check-standalone.mjs
       # Cached results require task inputs to cover every file read.
       # Keep turbo's default package inputs plus globalDependencies.
       - name: Cache turbo results

@@ -117,7 +117,7 @@ test('standalone validation rejects missing keys without rewriting package scrip
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'scripts'));
   mkdirSync(join(root, 'src'));
-  copyFileSync(new URL('./sync-standalone.mjs', import.meta.url), join(root, 'scripts/sync-standalone.mjs'));
+  copyFileSync(new URL('./check-standalone.mjs', import.meta.url), join(root, 'scripts/check-standalone.mjs'));
   writeFileSync(join(root, 'src/README.md'), 'Panel');
   const pkg = '{"scripts":{"custom":"keep"}}\n';
   writeFileSync(join(root, 'package.json'), pkg);
@@ -134,7 +134,7 @@ test('standalone validation rejects missing keys without rewriting package scrip
         ],
       })
     );
-    const result = spawnSync(process.execPath, [join(root, 'scripts/sync-standalone.mjs'), '--check'], {
+    const result = spawnSync(process.execPath, [join(root, 'scripts/check-standalone.mjs')], {
       encoding: 'utf8',
     });
     if (key === undefined) {
