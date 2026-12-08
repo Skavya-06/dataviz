@@ -25,7 +25,7 @@ const fullOptions = () => ({
   calculate: true,
   calculation: { xBuckets: { mode: 'size', value: '1m' }, yBuckets: { scale: { type: 'log', log: 2 } } },
   yAxis: { unit: 's', decimals: 2, min: 0, max: 10, reverse: true, axisPlacement: 'right', axisWidth: 40 },
-  rowsFrame: { layout: 'auto', yBucketScale: { type: 'log', log: 10 } },
+  rowsFrame: { layout: 'auto', yBucketScale: { type: 'log', log: 10 }, value: 'Requests' },
   color: {
     mode: 'opacity',
     fill: 'dark-red',
@@ -38,7 +38,7 @@ const fullOptions = () => ({
     reverse: false,
   },
   cellGap: 0,
-  cellValues: { unit: 'short' },
+  cellValues: { unit: 'short', decimals: 1 },
   filterValues: { le: 0.5, ge: 100 },
   showValue: 'auto',
   legend: { show: true, placement: 'right' },
@@ -60,7 +60,7 @@ describe('heatmapAdapter.translate', () => {
       calculate: true,
       calculation: { xBuckets: { mode: 'size', value: '1m' }, yBuckets: { scale: { type: 'log', log: 2 } } },
       yAxis: { unit: 's', decimals: 2, min: 0, max: 10, reverse: true },
-      rowsFrame: { yBucketScale: { type: 'log', log: 10 } },
+      rowsFrame: { yBucketScale: { type: 'log', log: 10 }, value: 'Requests' },
       color: {
         mode: 'opacity',
         fill: 'dark-red',
@@ -72,6 +72,7 @@ describe('heatmapAdapter.translate', () => {
         max: 50,
       },
       cellGap: 0,
+      cellValues: { unit: 'short', decimals: 1 },
       filterValues: { le: 0.5, ge: 100 },
       tooltip: { mode: 'multi', maxWidth: 300, maxHeight: 200 },
       heatmapColorScheme: 'Turbo',
@@ -137,7 +138,18 @@ describe('heatmapCapability', () => {
   });
 
   it('gives a supported entry to each core option that the adapter reads', () => {
-    const read = ['calculate', 'calculation', 'cellGap', 'filterValues', 'yAxis', 'rowsFrame', 'color', 'tooltip'];
+    const read = [
+      'calculate',
+      'calculation',
+      'cellGap',
+      'cellValues',
+      'filterValues',
+      'yAxis',
+      'rowsFrame',
+      'rowsFrame.value',
+      'color',
+      'tooltip',
+    ];
     for (const key of [...read, 'legend']) {
       expect(heatmapCapability.options[key]).toMatchObject({ status: 'supported' });
     }
