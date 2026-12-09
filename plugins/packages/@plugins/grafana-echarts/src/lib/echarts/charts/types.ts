@@ -58,6 +58,7 @@ import {
   type TooltipValueFormatterResolver,
 } from 'lib/echarts/tooltip/types';
 import { type SeriesPoints } from 'lib/echarts/tooltip/proximity';
+import { type NavPoints } from 'lib/echarts/touchNav';
 import { type ChartFamily } from 'lib/echarts/charts/autoSeriesType';
 import { type DataLinkSupplier } from 'lib/grafana/dataLinks';
 import { type MarkerLegend } from 'lib/grafana/geo/legend';
@@ -196,8 +197,11 @@ export type EChartScatterSeriesOption = ComposeOption<ScatterSeriesOption>;
 // Pie can add a centered `title` (the donut-center readout when label position
 // is `center`), so the compose option pulls in the title component too.
 export type EChartPieSeriesOption = ComposeOption<PieSeriesOption | TitleComponentOption>;
-/** The option of the gauge family: one or two `gauge` series for each value. */
-export type EChartGaugeSeriesOption = ComposeOption<GaugeSeriesOption>;
+/**
+ * The option of the gauge family: one or two `gauge` series for each value. With data links, a `custom` series
+ * of pointer targets is the first series.
+ */
+export type EChartGaugeSeriesOption = ComposeOption<GaugeSeriesOption | CustomSeriesOption>;
 // Radar needs both the series and the `radar` coordinate component.
 export type EChartRadarSeriesOption = ComposeOption<RadarSeriesOption | RadarComponentOption>;
 // The parallel-coordinates axis option, derived from the component's
@@ -427,6 +431,12 @@ export interface ChartModule {
    * nothing when the chart keeps the hit test of ECharts.
    */
   getHoverPoints?(ctx: ChartContext): SeriesPoints[] | undefined;
+
+  /**
+   * The points that each series draws, for the touch navigation of a pinned tooltip (see `lib/echarts/touchNav`),
+   * or nothing when the chart has no navigation. `plot` is the size that `buildOption` gets.
+   */
+  getNavPoints?(ctx: ChartContext, plot: Pick<BaseOptionParts, 'plotWidth' | 'plotHeight'>): NavPoints | undefined;
 
   /**
    * Chart items to emphasise while the legend row labelled `label` is hovered —

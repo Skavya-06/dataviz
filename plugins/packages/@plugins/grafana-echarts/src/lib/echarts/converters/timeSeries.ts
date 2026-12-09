@@ -1,9 +1,10 @@
 import { type Field, getFieldDisplayName } from '@grafana/data';
-import { StackingMode } from '@grafana/schema';
+import { BarAlignment, StackingMode } from '@grafana/schema';
 import { type CartesianSingleValueSeriesType, type HeatmapSeriesType, type SeriesType } from 'editor/types';
 import { type CartesianContextWithOverlay, type EChartSingleValueCartesianSeries } from 'lib/echarts/charts/types';
 import {
   getFieldStackId,
+  resolveFieldBarAlignment,
   resolveFieldSeriesType,
   resolveFieldGradientMode,
   resolveFieldLineInterpolation,
@@ -12,15 +13,10 @@ import {
   resolveFieldStack,
   resolveFieldStyleOptions,
 } from 'lib/echarts/converters/fieldOverrides';
-import {
-  findColorByField,
-  getStacks,
-  resolveDrawnValues,
-  resolveSeriesValues,
-} from 'lib/echarts/converters/cartesianValues';
+import { findColorByField, resolveDrawnPositions, resolveSeriesValues } from 'lib/echarts/converters/cartesianValues';
 import { forEachTimeSeriesField, type TimeSeriesFieldRef } from 'lib/echarts/converters/frames';
 import { isSpanNullsThreshold, spannedRows } from 'lib/echarts/converters/spanNulls';
-import { type DrawnSeries, stackedLineSeries, stackTop } from 'lib/echarts/converters/stackedLines';
+import { type DrawnSeries, stackedLineSeries } from 'lib/echarts/converters/stackedLines';
 import { type CartesianLayout } from 'lib/echarts/converters/types';
 import { resolvePanelStacking } from 'lib/echarts/options/bars';
 import { buildCartesianSeries } from 'lib/echarts/options/cartesian';
@@ -125,20 +121,49 @@ export function timeSeriesToEChartsOption(
   });
 }
 
+/** The bar series of one hidden x axis of "Bar alignment": one series, or the series of one bar stack. */
+export interface BarAlignmentAxis {
+  seriesIndexes: number[];
+  alignment: BarAlignment.Before | BarAlignment.After;
+}
+
+/**
+ * Core "Bar alignment": the hidden x axes for the bar series that are not at the center of their time. ECharts
+ * draws a bar at the center of its x value and has no option to move it. Thus each series of Before or After (or
+ * each bar stack of them) is alone on a hidden x axis with the range of the time axis. The option builder puts an
+ * empty bar series next to it and moves the bar with the gap between the two (`buildTimeOption`). Each bar keeps
+ * its time as its x value, and all the x axes have the same range, so the tooltip reads the same time on each.
+ * ECharts: https://echarts.apache.org/en/option.html#series-bar.xAxisIndex
+ */
+export function getBarAlignmentAxes(ctx: CartesianContextWithOverlay): BarAlignmentAxis[] {
+  // Most panels have no alignment: do not make the sources for them.
+  if (!ctx.frames.some((frame) => frame.fields.some((field) => resolveFieldBarAlignment(field) !== 0))) {
+    return [];
+  }
+  const axes = new Map<string, BarAlignmentAxis>();
+  getTimeSeriesSources(ctx).sources.forEach((source, i) => {
+    const alignment = resolveFieldBarAlignment(source.field);
+    if (!source.isBar || alignment === BarAlignment.Center) {
+      return;
+    }
+    // The bars of one stack are one column, so they are on one axis.
+    const key = source.stackId === undefined ? `series ${i}` : `stack ${alignment} ${source.stackId}`;
+    const axis = axes.get(key) ?? { seriesIndexes: [], alignment };
+    axis.seriesIndexes.push(i);
+    axes.set(key, axis);
+  });
+  return [...axes.values()];
+}
+
 /**
  * The points that the proximity hover tests, one entry for each series of `timeSeriesToEChartsOption`,
  * with the same data indexes. `y` is the position where the series draws the point: the drawn value
- * (see `resolveDrawnValues`) plus the stack below it. A point with no field value is a gap.
+ * (see `resolveDrawnPositions`). A point with no field value is a gap.
  */
 export function timeSeriesHoverPoints(ctx: CartesianContextWithOverlay): SeriesPoints[] {
   const { refs, sources } = getTimeSeriesSources(ctx);
   const cartesian = sources.filter((_, i) => refs[i].type !== 'heatmap');
-  const positions = resolveDrawnValues(cartesian, resolvePanelStacking(ctx.options));
-  for (const indexes of getStacks(cartesian).values()) {
-    const stack = indexes.map((index) => positions[index]);
-    const tops = stack.map((values, k) => values.map((_, point) => stackTop(stack, k, point)));
-    indexes.forEach((index, k) => (positions[index] = tops[k]));
-  }
+  const positions = resolveDrawnPositions(cartesian, resolvePanelStacking(ctx.options));
 
   let cartesianIndex = 0;
   return refs.map(({ field, timeField, type }, i) => {

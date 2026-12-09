@@ -7,6 +7,7 @@ import { type ChartContext, type ChartModule } from 'lib/echarts/charts/types';
 import { type EChartsType, init } from 'lib/echarts/echarts';
 import { hasTimeAxis, hasTimeBrush } from 'lib/echarts/options/panelOption';
 import { shouldUseProximity } from 'lib/echarts/tooltip/proximity';
+import { type NavPoints } from 'lib/echarts/touchNav';
 import React, {
   type RefObject,
   useCallback,
@@ -28,11 +29,13 @@ import { useTreemapDrillDown } from './hooks/useTreemapDrillDown';
 import { useBrushTimeZoom } from './hooks/useBrushTimeZoom';
 import { useTimeAxisPan } from './hooks/useTimeAxisPan';
 import { useDoubleClickZoomOut } from './hooks/useDoubleClickZoomOut';
+import { useTouchGestures } from './hooks/useTouchGestures';
 import { TimeDragContext } from './TimeDragContext';
 import { TimeZoomOutContext } from './TimeZoomOutContext';
 import { ChartInitContext } from './chartInitContext';
-import { useChartOption } from './hooks/useChartOption';
+import { type ReplacedChartState, readReplacedChartState, useChartOption } from './hooks/useChartOption';
 import { useChartResize } from './hooks/useChartResize';
+import { useDevicePixelRatio } from './hooks/useDevicePixelRatio';
 import { useRelationsPersistence } from './hooks/useRelationsPersistence';
 import { EChartsTooltip } from './tooltip/EChartsTooltip';
 import { useEChartsTooltip } from './tooltip/useEChartsTooltip';
@@ -122,9 +125,12 @@ export const EChart: React.FC<Props> = ({
     reportTrigger: reportTooltipTrigger,
     state: tooltipState,
     dismiss: dismissTooltip,
+    pinAt: pinTooltipAt,
   } = useEChartsTooltip(isPreview ? null : chart, panelDOMRef, { series: proximitySeries });
 
   const onChartInit = useContext(ChartInitContext);
+  const devicePixelRatio = useDevicePixelRatio();
+  const replacedStateRef = useRef<ReplacedChartState>(undefined);
   useLayoutEffect(() => {
     const dom = panelDOMRef.current;
     if (!dom) {
@@ -139,7 +145,9 @@ export const EChart: React.FC<Props> = ({
     // repaint invalidates everything and there is no partial repaint to skip.
     // See docs/performance.md and `pnpm run bench:dirty-rect`.
     // https://echarts.apache.org/en/api.html#echarts.init
-    const instance = init(dom);
+    // ECharts cannot change the pixel ratio of an instance, and its default is the ratio
+    // at page load. A new ratio (a browser zoom) makes a new instance, or the canvas is fuzzy.
+    const instance = init(dom, undefined, { devicePixelRatio });
     onChartInit(instance);
     setChart(instance);
     if (instanceRef) {
@@ -147,13 +155,15 @@ export const EChart: React.FC<Props> = ({
     }
 
     return () => {
+      // The next instance starts from the force layout and the view of this one, also after a reset of the view.
+      replacedStateRef.current = readReplacedChartState(instance);
       instance.dispose();
       setChart(null);
       if (instanceRef) {
         instanceRef.current = null;
       }
     };
-  }, [instanceRef, onChartInit]);
+  }, [instanceRef, onChartInit, devicePixelRatio]);
 
   const treemapRootRef = useTreemapDrillDown(isPreview ? null : chart);
   const pan = useContext(TimeDragContext);
@@ -177,6 +187,7 @@ export const EChart: React.FC<Props> = ({
     reportTooltipTrigger,
     relationsViewRef,
     treemapRootRef,
+    replacedStateRef,
   });
 
   useChartResize(chart, width, height, {
@@ -257,6 +268,25 @@ export const EChart: React.FC<Props> = ({
     onChangeTimeRange,
     zoomOut ?? undefined
   );
+  // Touch gestures (spike): cartesian charts only, because the hook takes every touch from ECharts.
+  const touch = !isPreview && chartContext.family === 'cartesian' && !isMultiValueSeriesType(chartContext.seriesType);
+  const touchTooltip = useMemo(
+    () => ({ state: tooltipState, pinAt: pinTooltipAt, dismiss: dismissTooltip }),
+    [tooltipState, pinTooltipAt, dismissTooltip]
+  );
+  const touchTime = useMemo(
+    () =>
+      timeAxis && pan !== null
+        ? { range: axisRange, onChangeTimeRange, timeZone: chartContext.timeZone, plotWidth: width, zoomOut, host: pan }
+        : null,
+    [timeAxis, pan, axisRange, onChangeTimeRange, chartContext.timeZone, width, zoomOut]
+  );
+  // The points of the touch navigation, made on the first touch after the data changes.
+  const getTouchPoints = useMemo(() => {
+    let points: NavPoints | undefined;
+    return () => (points ??= chartModule.getNavPoints?.(chartContext, { plotWidth: width, plotHeight: height }));
+  }, [chartContext, chartModule, width, height]);
+  useTouchGestures(touch ? chart : null, panelDOMRef, touchTooltip, touchTime, chartContext.theme, getTouchPoints);
   useRelationsPersistence(isPreview ? null : chart, { chartContext, onFieldConfigChange, onOptionsChange });
   // Data links on a click of a value, for a family with no tooltip (stat).
   const dataLinks = useMemo(() => chartModule.getDataLinks?.(chartContext), [chartModule, chartContext]);
@@ -271,7 +301,9 @@ export const EChart: React.FC<Props> = ({
     <>
       <div
         ref={panelDOMRef}
-        style={{ width, height }}
+        // Unpinned, a vertical swipe scrolls the page. Pinned, every drag moves the pin.
+        // https://developer.mozilla.org/en-US/docs/Web/CSS/touch-action
+        style={{ width, height, touchAction: touch ? (tooltipState.pinned ? 'none' : 'pan-y') : undefined }}
         role={accessibleText === undefined ? undefined : 'img'}
         aria-label={accessibleText}
       />
