@@ -373,3 +373,14 @@ describe('result jobs cover every job of their workflow', () => {
 		assert.ok(report?.lines.includes('    continue-on-error: true'));
 	});
 });
+
+test('release build steps pass the target arguments to build-target.sh', () => {
+	const builds = jobs('.github/workflows/release-please.yml')
+		.flatMap((job) => steps(job.lines))
+		.map((step) => step.join('\n'))
+		.filter((step) => /run:.*build-target\.sh/.test(step) && /^\s+SCRIPT:/m.test(step));
+	assert.ok(builds.length > 0, 'no release build steps found');
+	for (const step of builds) {
+		assert.match(step, /^\s+SCRIPT_ARGS: \$\{\{ toJSON\(matrix\.release\.args \|\| fromJSON\('\[\]'\)\) \}\}$/m);
+	}
+});

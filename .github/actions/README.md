@@ -44,7 +44,7 @@ that ships, served by its own compose file on 4001.
 ```json
 {
   "targets": [
-    { "id": "grafana-relations-panel", "script": "build:standalone", "args": ["relations"], "pluginJson": "src/modules/relations/plugin.json" },
+    { "id": "grafana-relations-panel", "script": "build:standalone", "args": ["grafana-relations-panel"], "pluginJson": "src/modules/relations/plugin.json" },
     { "id": "grafana-echarts-app", "script": "build", "pluginJson": "src/plugin.json" }
   ],
   "e2e": {
@@ -57,6 +57,8 @@ that ships, served by its own compose file on 4001.
 
 - `targets` replaces the default. Only listed plugins are built, so to keep the default as well, list it.
   Each target's `script` must write that plugin into `dist/`.
+- `args` is an optional array of arguments passed to the target's `script`. It defaults to `[]`.
+  For standalone builds, pass the plugin ID; see [Standalone commands](../../DEVELOPING.md#standalone-commands).
 - `e2e.url` is where the compose file serves Grafana. The default is `http://127.0.0.1:3000`.
 - `e2e.target` is the id of one of the package's targets. e2e builds it with its `script`, checks the built
   plugin id, and takes the Grafana versions from its `pluginJson`. The default is the `build` script and

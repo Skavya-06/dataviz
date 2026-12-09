@@ -199,6 +199,31 @@ describe('discover-plugins/discover.sh', () => {
 			);
 		});
 
+		test('e2e runs can share a build script with different args', (t) => {
+			const root = tempDir(t);
+			const dir = mkPkg(root, 'p', {
+				id: 'p-app',
+				scripts: { build: 'x', 'build:standalone': 'x', e2e: 'x' },
+				playwright: true,
+				pluginCi: {
+					targets: [
+						{ id: 'a-panel', script: 'build:standalone', args: ['a-panel'], pluginJson: 'src/a/plugin.json' },
+						{ id: 'b-panel', script: 'build:standalone', args: ['b-panel'], pluginJson: 'src/b/plugin.json' },
+					],
+					e2e: [{ target: 'a-panel' }, { target: 'b-panel' }],
+				},
+			});
+			for (const key of ['a', 'b']) {
+				writeJson(join(dir, `src/${key}/plugin.json`), {
+					id: `${key}-panel`, dependencies: { grafanaDependency: '>=12.0.0' },
+				});
+			}
+			assert.deepEqual(ok(discover(root)).e2e.map((suite) => [suite.id, suite.script, suite.args]), [
+				['a-panel', 'build:standalone', ['a-panel']],
+				['b-panel', 'build:standalone', ['b-panel']],
+			]);
+		});
+
 		test('e2e.url overrides the default', (t) => {
 			const root = tempDir(t);
 			mkPkg(root, 'p', {

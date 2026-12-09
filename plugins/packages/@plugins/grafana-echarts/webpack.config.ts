@@ -82,7 +82,6 @@ const appPlugins = (
         from: 'modules/*/img/**',
         to: '[path][name][ext]',
         noErrorOnMissing: true,
-        globOptions: { ignore: standaloneFiles() },
       },
     ],
   }),
