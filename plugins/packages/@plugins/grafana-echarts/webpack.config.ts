@@ -45,13 +45,23 @@ const standalonePluginKinds = [
   { name: 'VirtualModulesPlugin', matches: (plugin: unknown) => plugin instanceof VirtualModulesPlugin },
 ];
 
-// Standalone package manifests supply the panel versions. Exclude them and the Relations build output
-// from the app so the scaffold does not bundle dist/module.js as another nested plugin.
-const standalonePanelFiles = [
-  'modules/relations/package.json',
-  'modules/relations/dist/**',
-  'modules/part-to-whole/package.json',
-];
+type StandaloneTarget = {
+  id: string;
+  pluginJson: string;
+  standalone?: { key: string; readme: string };
+};
+
+// The target registry also defines the standalone build and app exclusions.
+const standaloneTargets = () =>
+  readJson<{ targets: StandaloneTarget[] }>(path.resolve(process.cwd(), 'plugin-ci.json')).targets.filter(
+    (target) => target.standalone
+  );
+const standaloneModule = (target: StandaloneTarget) => path.posix.dirname(target.pluginJson).replace(/^src\//, '');
+const standaloneFiles = () =>
+  standaloneTargets().flatMap((target) => [
+    `${standaloneModule(target)}/package.json`,
+    `${standaloneModule(target)}/dist/**`,
+  ]);
 
 const appPlugins = (
   plugins: NonNullable<Configuration['plugins']>,
@@ -66,9 +76,13 @@ const appPlugins = (
   ),
   new CopyWebpackPlugin({
     patterns: [
-      ...copyFilePatterns.map((pattern) => ({ ...pattern, globOptions: { ignore: standalonePanelFiles } })),
+      ...copyFilePatterns.map((pattern) => ({ ...pattern, globOptions: { ignore: standaloneFiles() } })),
       // Nested manifests reference logos that the scaffold copy step omits.
-      { from: 'modules/*/img/**', to: '[path][name][ext]', noErrorOnMissing: true },
+      {
+        from: 'modules/*/img/**',
+        to: '[path][name][ext]',
+        noErrorOnMissing: true,
+      },
     ],
   }),
   ...(distDir === DIST_DIR ? [] : [templateVariablesPlugin(manifest, packageVersion, distDir)]),
@@ -89,11 +103,15 @@ const templateVariablesPlugin = (manifest: PluginManifest, packageVersion: strin
   ]);
 
 const appEntries = (entries: Record<string, string>): Record<string, string> => {
-  const relationsDist = path.resolve(process.cwd(), 'src/modules/relations/dist');
-  return Object.fromEntries(Object.entries(entries).filter(([, modulePath]) => !modulePath.startsWith(relationsDist)));
+  const outputs = standaloneTargets().map(
+    (target) => path.resolve(process.cwd(), 'src', standaloneModule(target), 'dist') + path.sep
+  );
+  return Object.fromEntries(
+    Object.entries(entries).filter(([, modulePath]) => !outputs.some((output) => modulePath.startsWith(output)))
+  );
 };
 
-const standaloneCopyPatterns = (manifest: PluginManifest, moduleDirectory: string) => {
+const standaloneCopyPatterns = (manifest: PluginManifest, moduleDirectory: string, readme: string) => {
   const assetPaths = Array.from(
     new Set([
       manifest.info?.logos?.small,
@@ -113,7 +131,7 @@ const standaloneCopyPatterns = (manifest: PluginManifest, moduleDirectory: strin
     { from: `${moduleDirectory}/plugin.json`, to: 'plugin.json' },
     ...assetPaths.map((assetPath) => ({ from: `${moduleDirectory}/${assetPath}`, to: assetPath })),
     {
-      from: moduleDirectory === 'modules/part-to-whole' ? `${moduleDirectory}/README.md` : 'README.md',
+      from: readme,
       to: '.',
       force: true,
     },
@@ -131,7 +149,9 @@ const replaceStandalonePlugins = (
   manifest: PluginManifest,
   packageVersion: string,
   isWatchCompanion: boolean,
-  moduleDirectory: string
+  moduleDirectory: string,
+  readme: string,
+  distDir: string
 ): NonNullable<Configuration['plugins']> => {
   for (const pluginKind of standalonePluginKinds) {
     const count = plugins.filter(pluginKind.matches).length;
@@ -164,8 +184,8 @@ __webpack_public_path__ =
       raw: true,
       entryOnly: true,
     }),
-    new CopyWebpackPlugin({ patterns: standaloneCopyPatterns(manifest, moduleDirectory) }),
-    templateVariablesPlugin(manifest, packageVersion, DIST_DIR),
+    new CopyWebpackPlugin({ patterns: standaloneCopyPatterns(manifest, moduleDirectory, readme) }),
+    templateVariablesPlugin(manifest, packageVersion, distDir),
   ];
 };
 
@@ -174,27 +194,37 @@ const ECHARTS_MODULE = /[\\/]node_modules[\\/](\.pnpm[\\/].*[\\/])?(echarts|zren
 export const GEO_BASEMAP_CHUNK = 'geo-basemap';
 
 // `pnpm run dev` (`--env withRelations`) also watches the standalone relations panel. The panel writes `dist`,
-// as `build:relations` does, so one relations stack serves either build. The app moves to its own directory.
+// as `build:standalone relations` does, so one relations stack serves either build. The app moves to its own directory.
 const APP_DEV_DIST_DIR = 'dist-app';
 
 const pluginConfig = async (env: Env): Promise<Configuration> => {
-  if (env.standalone !== undefined && !['relations', 'pie'].includes(String(env.standalone))) {
-    throw new Error(`Unsupported standalone target "${String(env.standalone)}". Supported targets: relations, pie.`);
+  const targets = standaloneTargets();
+  const target =
+    env.standalone === undefined
+      ? undefined
+      : targets.find((entry) => entry.standalone?.key === env.standalone || entry.id === env.standalone);
+  if (env.standalone !== undefined && !target) {
+    throw new Error(
+      `Unsupported standalone target "${String(env.standalone)}". Supported targets: ${targets.map((entry) => entry.standalone?.key).join(', ')}.`
+    );
   }
 
   const base = await baseConfig(env);
-  const isStandalone = env.standalone !== undefined;
-  const moduleDirectory = env.standalone === 'pie' ? 'modules/part-to-whole' : 'modules/relations';
+  const isStandalone = target !== undefined;
+  const moduleDirectory = target ? standaloneModule(target) : '';
+  const standaloneDist = env.output === undefined ? DIST_DIR : String(env.output);
+  if (env.output !== undefined && (!target || standaloneDist !== `src/${moduleDirectory}/dist`)) {
+    throw new Error('Standalone output must be the selected module dist directory.');
+  }
   const isWatchCompanion = isStandalone && Boolean(env.withRelations);
   const appDistDir = env.withRelations ? APP_DEV_DIST_DIR : DIST_DIR;
   const rootManifest = readJson<PluginManifest>(path.resolve(process.cwd(), 'src/plugin.json'));
-  const standaloneManifest = readJson<PluginManifest>(
-    path.resolve(process.cwd(), `src/${moduleDirectory}/plugin.json`)
-  );
-  // The standalone panel is released on its own, so its version comes from its
-  // own package.json, not the echarts package's (see .github/actions/RELEASES.md).
+  const standaloneManifest = target
+    ? readJson<PluginManifest>(path.resolve(process.cwd(), target.pluginJson))
+    : rootManifest;
+  // Each standalone panel owns its version independently of the app package.
   const standalonePackage = readJson<PackageMetadata>(
-    path.resolve(process.cwd(), `src/${moduleDirectory}/package.json`)
+    path.resolve(process.cwd(), target ? `src/${moduleDirectory}/package.json` : 'package.json')
   );
   const packageVersion = readJson<PackageMetadata>(path.resolve(process.cwd(), 'package.json')).version;
   const activePluginId = isStandalone ? standaloneManifest.id : rootManifest.id;
@@ -205,6 +235,7 @@ const pluginConfig = async (env: Env): Promise<Configuration> => {
     };
     base.output = {
       ...base.output,
+      path: path.resolve(process.cwd(), standaloneDist),
       publicPath: `public/plugins/${standaloneManifest.id}/`,
       uniqueName: standaloneManifest.id,
     };
@@ -249,7 +280,9 @@ const pluginConfig = async (env: Env): Promise<Configuration> => {
         standaloneManifest,
         standalonePackage.version,
         isWatchCompanion,
-        moduleDirectory
+        moduleDirectory,
+        target!.standalone!.readme,
+        standaloneDist
       )
     : appPlugins(base.plugins ?? [], rootManifest, packageVersion, appDistDir);
 

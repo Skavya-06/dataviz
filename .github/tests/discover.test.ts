@@ -11,6 +11,7 @@ interface Target {
 	pkg: string;
 	id: string;
 	script: string;
+	args?: string[];
 	plugin_json: string;
 }
 interface E2e {
@@ -20,6 +21,7 @@ interface E2e {
 	grafana_dependency: string;
 	id: string;
 	script: string;
+	args?: string[];
 	plugin_json: string;
 	compose: string;
 	run: string;
@@ -34,6 +36,7 @@ interface Artifact {
 	pkg: string;
 	id: string;
 	script: string;
+	args?: string[];
 	dist: string;
 	package_json: string;
 }
@@ -67,15 +70,26 @@ describe('discover-plugins/discover.sh', () => {
 				id: 'echarts-app',
 				scripts: { build: 'x', 'build:relations': 'x' },
 				pluginCi: {
-					targets: [{ id: 'relations-panel', script: 'build:relations', pluginJson: 'src/modules/relations/plugin.json' }],
+					targets: [{ id: 'relations-panel', script: 'build:relations', args: ['relations'], pluginJson: 'src/modules/relations/plugin.json' }],
 				},
 			});
 			writeText(join(dir, 'src/modules/relations/plugin.json'), JSON.stringify({ id: 'relations-panel' }));
 			const { targets } = ok(discover(root));
 			assert.deepEqual(
-				targets.map((target) => [target.id, target.script]),
-				[['relations-panel', 'build:relations']]
+				targets.map((target) => [target.id, target.script, target.args]),
+				[['relations-panel', 'build:relations', ['relations']]]
 			);
+		});
+
+		test('rejects target arguments containing a line break', (t) => {
+			const root = tempDir(t);
+			mkPkg(root, 'p', {
+				id: 'p-panel',
+				pluginCi: { targets: [{ id: 'p-panel', script: 'build', args: ['relations\nextra'], pluginJson: 'src/plugin.json' }] },
+			});
+			const result = discover(root);
+			assert.notEqual(result.status, 0);
+			assert.match(result.stderr, /args must be strings without control characters/);
 		});
 
 		test('a plugin-ci.json with only e2e keeps the implicit target', (t) => {
@@ -185,6 +199,31 @@ describe('discover-plugins/discover.sh', () => {
 			);
 		});
 
+		test('e2e runs can share a build script with different args', (t) => {
+			const root = tempDir(t);
+			const dir = mkPkg(root, 'p', {
+				id: 'p-app',
+				scripts: { build: 'x', 'build:standalone': 'x', e2e: 'x' },
+				playwright: true,
+				pluginCi: {
+					targets: [
+						{ id: 'a-panel', script: 'build:standalone', args: ['a-panel'], pluginJson: 'src/a/plugin.json' },
+						{ id: 'b-panel', script: 'build:standalone', args: ['b-panel'], pluginJson: 'src/b/plugin.json' },
+					],
+					e2e: [{ target: 'a-panel' }, { target: 'b-panel' }],
+				},
+			});
+			for (const key of ['a', 'b']) {
+				writeJson(join(dir, `src/${key}/plugin.json`), {
+					id: `${key}-panel`, dependencies: { grafanaDependency: '>=12.0.0' },
+				});
+			}
+			assert.deepEqual(ok(discover(root)).e2e.map((suite) => [suite.id, suite.script, suite.args]), [
+				['a-panel', 'build:standalone', ['a-panel']],
+				['b-panel', 'build:standalone', ['b-panel']],
+			]);
+		});
+
 		test('e2e.url overrides the default', (t) => {
 			const root = tempDir(t);
 			mkPkg(root, 'p', {
@@ -204,7 +243,7 @@ describe('discover-plugins/discover.sh', () => {
 				playwright: true,
 				pluginCi: {
 					targets: [
-						{ id: 'relations-panel', script: 'build:relations', pluginJson: 'src/modules/relations/plugin.json' },
+						{ id: 'relations-panel', script: 'build:relations', args: ['relations'], pluginJson: 'src/modules/relations/plugin.json' },
 						{ id: 'echarts-app', script: 'build', pluginJson: 'src/plugin.json' },
 					],
 					e2e: { target: 'relations-panel' },
@@ -216,8 +255,8 @@ describe('discover-plugins/discover.sh', () => {
 			});
 			const [suite] = ok(discover(root)).e2e;
 			assert.deepEqual(
-				[suite.id, suite.script, suite.plugin_json, suite.grafana_dependency],
-				['relations-panel', 'build:relations', 'src/modules/relations/plugin.json', '>=13.2.0-0']
+				[suite.id, suite.script, suite.plugin_json, suite.grafana_dependency, suite.args],
+				['relations-panel', 'build:relations', 'src/modules/relations/plugin.json', '>=13.2.0-0', ['relations']]
 			);
 		});
 
