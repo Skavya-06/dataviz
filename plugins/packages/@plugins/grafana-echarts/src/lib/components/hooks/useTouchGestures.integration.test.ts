@@ -131,6 +131,50 @@ describe('useTouchGestures, pan of the time range', () => {
     chart.dispose();
   });
 
+  it('shows the moved range on a picture during the drag, and does not draw the chart again', () => {
+    const t = time();
+    const { chart } = mount(t);
+    const dom = chart.getDom();
+    const setOption = jest.spyOn(chart, 'setOption');
+    touch(dom, 'touchstart', [[200, 280]]);
+    jest.advanceTimersByTime(400);
+    touch(dom, 'touchmove', [[235, 280]]);
+
+    expect(setOption).not.toHaveBeenCalled();
+    const [still, plot, strip] = Array.from(dom.querySelectorAll('canvas')).slice(-3);
+    expect(plot.style.transform).toMatch(/^translateX\(35(\.\d+)?px\) scaleX\(1\)$/);
+    expect(strip.style.transform).toBe(plot.style.transform);
+    // The line of a y axis ("Show border") is 1 px wide on a side of the grid: from 0.5 px out of it to 0.5 px in it,
+    // and to the next device px at most. No part that moves has those px, and the picture that does not move
+    // keeps them.
+    const edges = [range.from, range.to].map((time) => Number(chart.convertToPixel({ xAxisIndex: 0 }, time)));
+    const bottom = 270;
+    const hasAxisLine = ([x, y, width, height]: number[]) =>
+      y < bottom + 1 && y + height > 0 && edges.some((edge) => x < edge + 1 && x + width > edge - 1);
+    const areaOf = (canvas: HTMLCanvasElement) => {
+      const { left, top, width, height } = canvas.parentElement!.style;
+      return [left, top, width, height].map(parseFloat);
+    };
+    expect(hasAxisLine(areaOf(plot))).toBe(false);
+    expect(hasAxisLine(areaOf(strip))).toBe(false);
+    const erased = (still.getContext('2d')!.clearRect as jest.Mock).mock.calls;
+    expect(erased).toHaveLength(3);
+    expect(erased.filter(hasAxisLine)).toEqual([]);
+    // The part with the series is the plot without 2 px at each side. The strip under the plot is 5 px wider than
+    // the plot on each side, for the annotation markers on the edges.
+    expect(areaOf(plot).filter((_, i) => i % 2 === 0)).toEqual([42, 315]);
+    expect(areaOf(strip).filter((_, i) => i % 2 === 0)).toEqual([35, 329]);
+    // The labels of 22:12:20 to 22:22:20.
+    expect(still.parentElement?.textContent).toBe('22:1522:20');
+
+    touch(dom, 'touchend', []);
+    expect(still.isConnected).toBe(false);
+    expect(dom.querySelector('canvas')?.style.opacity).toBe('');
+    expect(setOption).toHaveBeenCalledTimes(1);
+    expect(t.onChangeTimeRange).toHaveBeenCalledTimes(1);
+    chart.dispose();
+  });
+
   it('stops at the end of the bounds of a host, with the same width', () => {
     const t = time({ bounds });
     const { chart, panBy, shownFrom } = mount(t);
