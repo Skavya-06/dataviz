@@ -2,6 +2,7 @@ import { t } from '@grafana/i18n';
 import moment, { Moment } from 'moment-timezone';
 import React from 'react';
 import { ClockMode, ClockOptions, ClockStyle, ClockType, TimeSettings } from 'types';
+import { getCalendarDuration } from './calendarDuration';
 import { DigitalTime } from './digital/DigitalTime';
 import { getHeights } from './digital/utils';
 import { useClockStyles } from 'hooks/useClockStyles';
@@ -63,29 +64,30 @@ function getCountdownText({
   let previous = '';
   const { oneYear, oneMonth, oneDay, oneHour, oneMinute, oneSecond, years, months, days, hours, minutes, seconds } =
     getStrings();
+  const parts = getCalendarDuration(now, targetTime);
 
-  if (timeDiff.years() > 0) {
-    formattedTimeLeft = timeDiff.years() === 1 ? `${oneYear}, ` : timeDiff.years() + ` ${years}, `;
+  if (parts.years > 0) {
+    formattedTimeLeft = parts.years === 1 ? `${oneYear}, ` : parts.years + ` ${years}, `;
     previous = years;
   }
-  if (timeDiff.months() > 0 || previous === years) {
-    formattedTimeLeft += timeDiff.months() === 1 ? `${oneMonth}, ` : timeDiff.months() + ` ${months}, `;
+  if (parts.months > 0 || previous === years) {
+    formattedTimeLeft += parts.months === 1 ? `${oneMonth}, ` : parts.months + ` ${months}, `;
     previous = months;
   }
-  if (timeDiff.days() > 0 || previous === months) {
-    formattedTimeLeft += timeDiff.days() === 1 ? `${oneDay}, ` : timeDiff.days() + ` ${days}, `;
+  if (parts.days > 0 || previous === months) {
+    formattedTimeLeft += parts.days === 1 ? `${oneDay}, ` : parts.days + ` ${days}, `;
     previous = days;
   }
-  if (timeDiff.hours() > 0 || previous === days) {
-    formattedTimeLeft += timeDiff.hours() === 1 ? `${oneHour}, ` : timeDiff.hours() + ` ${hours}, `;
+  if (parts.hours > 0 || previous === days) {
+    formattedTimeLeft += parts.hours === 1 ? `${oneHour}, ` : parts.hours + ` ${hours}, `;
     previous = hours;
   }
 
-  if (timeDiff.minutes() > 0 || previous === hours) {
-    formattedTimeLeft += timeDiff.minutes() === 1 ? `${oneMinute}, ` : timeDiff.minutes() + ` ${minutes}, `;
+  if (parts.minutes > 0 || previous === hours) {
+    formattedTimeLeft += parts.minutes === 1 ? `${oneMinute}, ` : parts.minutes + ` ${minutes}, `;
   }
 
-  formattedTimeLeft += timeDiff.seconds() === 1 ? `${oneSecond} ` : timeDiff.seconds() + ` ${seconds}`;
+  formattedTimeLeft += parts.seconds === 1 ? `${oneSecond} ` : parts.seconds + ` ${seconds}`;
   return formattedTimeLeft;
 }
 
@@ -115,29 +117,30 @@ function getCountupText({
   let previous = '';
   const { oneYear, oneMonth, oneDay, oneHour, oneMinute, oneSecond, years, months, days, hours, minutes, seconds } =
     getStrings();
+  const parts = getCalendarDuration(targetTime, now);
 
-  if (timeDiff.years() > 0) {
-    formattedTimePassed = timeDiff.years() === 1 ? `${oneYear}, ` : timeDiff.years() + ` ${years}, `;
+  if (parts.years > 0) {
+    formattedTimePassed = parts.years === 1 ? `${oneYear}, ` : parts.years + ` ${years}, `;
     previous = years;
   }
-  if (timeDiff.months() > 0 || previous === years) {
-    formattedTimePassed += timeDiff.months() === 1 ? `${oneMonth}, ` : timeDiff.months() + ` ${months}, `;
+  if (parts.months > 0 || previous === years) {
+    formattedTimePassed += parts.months === 1 ? `${oneMonth}, ` : parts.months + ` ${months}, `;
     previous = months;
   }
-  if (timeDiff.days() > 0 || previous === months) {
-    formattedTimePassed += timeDiff.days() === 1 ? `${oneDay}, ` : timeDiff.days() + ` ${days}, `;
+  if (parts.days > 0 || previous === months) {
+    formattedTimePassed += parts.days === 1 ? `${oneDay}, ` : parts.days + ` ${days}, `;
     previous = days;
   }
-  if (timeDiff.hours() > 0 || previous === days) {
-    formattedTimePassed += timeDiff.hours() === 1 ? `${oneHour}, ` : timeDiff.hours() + ` ${hours}, `;
+  if (parts.hours > 0 || previous === days) {
+    formattedTimePassed += parts.hours === 1 ? `${oneHour}, ` : parts.hours + ` ${hours}, `;
     previous = hours;
   }
 
-  if (timeDiff.minutes() > 0 || previous === hours) {
-    formattedTimePassed += timeDiff.minutes() === 1 ? `${oneMinute}, ` : timeDiff.minutes() + ` ${minutes}, `;
+  if (parts.minutes > 0 || previous === hours) {
+    formattedTimePassed += parts.minutes === 1 ? `${oneMinute}, ` : parts.minutes + ` ${minutes}, `;
   }
 
-  formattedTimePassed += timeDiff.seconds() === 1 ? `${oneSecond} ` : timeDiff.seconds() + ` ${seconds}`;
+  formattedTimePassed += parts.seconds === 1 ? `${oneSecond} ` : parts.seconds + ` ${seconds}`;
   return formattedTimePassed;
 }
 
