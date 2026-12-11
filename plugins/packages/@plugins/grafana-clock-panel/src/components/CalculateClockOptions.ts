@@ -61,10 +61,7 @@ export function CalculateClockOptions({
       // The typed date is a wall time in the selected zone, so parse it in that zone: its offset on the target date
       // can differ from today's offset across a daylight saving change.
       const zoneName = timezone && timezone !== 'browser' ? replaceVariables(timezone) : moment.tz.guess();
-      targetTime = moment.tz(
-        replaceVariables(userInputTime),
-        moment.tz.zone(zoneName) ? zoneName : moment.tz.guess()
-      );
+      targetTime = moment.tz(replaceVariables(userInputTime), moment.tz.zone(zoneName) ? zoneName : moment.tz.guess());
       break;
     case ClockSource.query:
       const isDataReady = data.state === 'Done' && data.series.length !== 0;
