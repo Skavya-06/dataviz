@@ -8,11 +8,7 @@ import { nodesWideFrame } from 'lib/echarts/relations/converters/toGraphWide';
 import { type RelationsFamilyField } from 'lib/grafana/fields/relationsFields';
 import { map } from 'rxjs';
 
-import {
-  GRAPH_META_CUSTOM,
-  GRAPH_META_DERIVED_NODES,
-  numericFields,
-} from 'lib/echarts/relations/converters/contract';
+import { GRAPH_META_CUSTOM, GRAPH_META_DERIVED_NODES, numericFields } from 'lib/echarts/relations/converters/contract';
 import { endpointNames, resolveGraphWideRoles } from 'lib/echarts/relations/converters/frameRoles';
 
 /** Every node id some nodes frame already declares, and which therefore needs nothing. */
