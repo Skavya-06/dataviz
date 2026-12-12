@@ -26,10 +26,13 @@ This repository contains a **Grafana plugin**. You must Read @./.config/AGENTS/i
   length.
 - Don't update the jest snapshots in `*.canvas.test.*` tests!
 - Show each canvas snapshot that a change adds or fails as an image in the PR description:
-  - Render the changed or new snapshots with `node scripts/canvas-shots.mjs`. Add `--failing` for the changed ones,
-    or no flag for all.
-  - Add each PNG to the PR description with the name of its test. A changed snapshot shows Expected, Actual and
-    Diff; a new snapshot shows Actual only.
+  - Run the canvas tests with `--ci` and `GEN_CANVAS_OUTPUT_ON_PASS=1`, for example
+    `GEN_CANVAS_OUTPUT_ON_PASS=1 npx jest --ci <test file>`. The variable writes the payload of a new snapshot,
+    because a new test fails with `--ci` and writes none without it.
+  - Render the payloads with `node scripts/canvas-shots.mjs --failing`. It writes one PNG per changed or new
+    snapshot.
+  - Add each PNG to the PR description with the name of its test. A changed or new snapshot shows Expected, Actual
+    and Diff. For a new snapshot, Expected and Actual are the same picture.
   - If you cannot upload images to GitHub, give the PNG paths to the contributor, who adds them.
   - See [docs/agent-debugging.md](docs/agent-debugging.md#reviewing-canvas-snapshot-changes).
 - One kind of test per file, by name. `*.canvas.test.*`: **only** jest-canvas-mock
