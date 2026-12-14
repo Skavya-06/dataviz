@@ -149,6 +149,31 @@ function toTreeData(
   return hiddenRoots ? items.filter((item) => !hiddenRoots.has(item.name)) : items;
 }
 
+/**
+ * Give each treemap tile label the contrast text for its tile color, as the
+ * sunburst does. A node without a color of its own inherits the color of its
+ * parent, as the treemap draws it. The header strip keeps the theme text color:
+ * it sits on the panel background, not on the tile color.
+ * https://echarts.apache.org/en/option.html#series-treemap.label
+ */
+function withTreemapContrastLabels(
+  items: HierarchyTreeItem[],
+  theme: GrafanaTheme2,
+  parentColor?: string
+): HierarchyTreeItem[] {
+  return items.map((item) => {
+    const color = item.itemStyle?.color ?? parentColor;
+    if (color == null) {
+      return item;
+    }
+    return {
+      ...item,
+      label: { color: resolveContrastLabelColor(theme, color) },
+      ...(item.children ? { children: withTreemapContrastLabels(item.children, theme, color) } : {}),
+    };
+  });
+}
+
 /** The sum of the top-level nodes that the legend does not hide: the whole of each percent. */
 function visibleTotal(data: HierarchyData, ctx: HierarchySeriesContext): number {
   return data.roots.reduce((sum, root) => (ctx.hiddenRoots?.has(root.name) ? sum : sum + (root.value ?? 0)), 0);
@@ -256,12 +281,15 @@ export function getTreemapSeries(data: HierarchyData, ctx: HierarchySeriesContex
       },
     },
     zlevel: ctx.options.zLevel?.series,
-    data: toTreeData(
-      data.roots,
-      makeHierarchyColorResolver(ctx.theme, ctx.fieldConfig, ctx.valueFields?.[0]),
-      0,
-      [],
-      ctx.hiddenRoots
+    data: withTreemapContrastLabels(
+      toTreeData(
+        data.roots,
+        makeHierarchyColorResolver(ctx.theme, ctx.fieldConfig, ctx.valueFields?.[0]),
+        0,
+        [],
+        ctx.hiddenRoots
+      ),
+      ctx.theme
     ),
     tooltip: hierarchyTooltip(data, ctx),
   };

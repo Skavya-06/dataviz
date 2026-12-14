@@ -278,7 +278,7 @@ export interface HierarchyTreeItem {
   value?: number;
   self?: number;
   itemStyle?: { color: string };
-  /** Sunburst only: contrast text for the node color (see `getSunburstSeries`). */
+  /** Contrast text for the node color (see `getTreemapSeries` and `getSunburstSeries`). */
   label?: { color: string };
   children?: HierarchyTreeItem[];
   /** The value of the parent node, for the share of the parent in the tooltip. */

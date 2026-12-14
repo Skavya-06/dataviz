@@ -245,6 +245,36 @@ describe('getTreemapSeries by-series color schemes', () => {
   });
 });
 
+describe('getTreemapSeries theme colors', () => {
+  it('gives each colored node the contrast text for its tile color', () => {
+    const [total, io] = nodesOf(getTreemapSeries(data, ctx(fixedColorOverride('io', '#fade2a'))));
+
+    expect(total.label?.color).toBe(theme.colors.getContrastText(getPaletteColorByIndex(0, theme)));
+    expect(io.label?.color).toBe(theme.colors.getContrastText('#fade2a'));
+  });
+
+  it('gives a deeper tile the contrast text of its inherited top-level color', () => {
+    const [total] = nodesOf(getTreemapSeries(data, ctx(noOverrides)));
+    const render = total.children?.[0];
+    const totalColor = getPaletteColorByIndex(0, theme);
+
+    expect(render?.label?.color).toBe(theme.colors.getContrastText(totalColor));
+  });
+
+  it('gives a deeper tile with a by-value color the contrast text of its own color', () => {
+    const [total] = nodesOf(getTreemapSeries(data, ctx(noOverrides, TooltipDisplayMode.Single, byValueField())));
+    const render = total.children?.[0];
+
+    expect(render?.label?.color).toBe(theme.colors.getContrastText(render?.itemStyle?.color ?? ''));
+  });
+
+  it('falls back to the theme text color for a fill that is not a color', () => {
+    const [total] = nodesOf(getTreemapSeries(data, ctx(fixedColorOverride('total', 'not-a-color'))));
+
+    expect(total.label?.color).toBe(theme.colors.text.primary);
+  });
+});
+
 describe('getSunburstSeries top-level colors', () => {
   it('applies a fixed-color override to the matching top-level node', () => {
     const nodes = nodesOf(getSunburstSeries(data, ctx(fixedColorOverride('io', '#abcdef'))));
