@@ -276,6 +276,7 @@
       "id": 29,
       "options": {
         "seriesType": "sunburst",
+        "displayLabels": [],
         "legend": {
           "showLegend": true,
           "displayMode": "list",
