@@ -47,5 +47,14 @@ export function cartesianPanelChangeHandler(
   writeFieldConfig(panel, imported.fieldConfig);
   // Scenes replaces the options with a result that is not empty, so keep the ones the panel already has,
   // such as the options of a suggestion or the ones Grafana cached for the cartesian panel.
-  return { ...(isObject(panel.options) ? panel.options : {}), ...imported.options };
+  const existing = isObject(panel.options) ? panel.options : {};
+  const panelSeriesType = existing[seriesTypePath];
+  // The Time series mapping always writes `seriesType` from the core draw style. Suggestion cards set only
+  // `seriesType`, so keep their non-default value over the mapped one; `Auto` and an unset value still map.
+  const keepPanelSeriesType = typeof panelSeriesType === 'string' && panelSeriesType !== 'Auto';
+  return {
+    ...existing,
+    ...imported.options,
+    ...(keepPanelSeriesType ? { [seriesTypePath]: panelSeriesType } : {}),
+  };
 }
