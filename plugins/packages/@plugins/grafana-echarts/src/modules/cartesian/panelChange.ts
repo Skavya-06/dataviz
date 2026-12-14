@@ -45,5 +45,7 @@ export function cartesianPanelChangeHandler(
     fieldConfig: { defaults: { ...prevFieldConfig.defaults }, overrides: prevFieldConfig.overrides },
   });
   writeFieldConfig(panel, imported.fieldConfig);
-  return imported.options;
+  // Scenes replaces the options with a result that is not empty, so keep the ones the panel already has,
+  // such as the options of a suggestion or the ones Grafana cached for the cartesian panel.
+  return { ...(isObject(panel.options) ? panel.options : {}), ...imported.options };
 }
