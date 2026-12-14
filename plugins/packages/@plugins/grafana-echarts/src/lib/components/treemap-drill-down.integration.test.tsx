@@ -52,6 +52,24 @@ describe('treemap drill down', () => {
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
   });
 
+  it('shows no breadcrumb at the top level and goes back to it from the All item', async () => {
+    const chart = await renderTreemap();
+    expect(tileBox(chart, 'All')).toBeUndefined();
+    expect(chart.getOption()).toMatchObject({ series: [{ breadcrumb: { show: false } }] });
+
+    const header = tileBox(chart, 'render')!;
+    await hoverAndClick(chart, header.x + header.width / 2, header.y + 5);
+    expect(tileBox(chart, 'io')).toBeUndefined();
+
+    const all = tileBox(chart, 'All')!;
+    expect(all).toBeDefined();
+    await hoverAndClick(chart, all.x + all.width / 2, all.y + all.height / 2);
+
+    expect(tileBox(chart, 'io')).toBeDefined();
+    expect(tileBox(chart, 'All')).toBeUndefined();
+    expect(chart.getOption()).toMatchObject({ series: [{ breadcrumb: { show: false } }] });
+  });
+
   it('pins the tooltip and does not zoom when a leaf is clicked', async () => {
     const chart = await renderTreemap();
     const before = tileBox(chart, 'io')!;
@@ -83,5 +101,6 @@ describe('treemap drill down', () => {
 
     expect(tileBox(chart, 'io')).toBeUndefined();
     expect(tileBox(chart, 'draw')).toEqual(drilled);
+    expect(tileBox(chart, 'All')).toBeDefined();
   });
 });

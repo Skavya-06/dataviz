@@ -46,10 +46,30 @@ export function treemapRootNodeId(payload: unknown): string | undefined {
   }
   const node = 'targetNode' in payload ? payload.targetNode : undefined;
   if (node != null && typeof node === 'object' && 'getId' in node && typeof node.getId === 'function') {
+    // The virtual root has no parent: its breadcrumb item goes back to the top level.
+    if ('hostTree' in node && (!('parentNode' in node) || node.parentNode == null)) {
+      return undefined;
+    }
     const id: unknown = Reflect.apply(node.getId, node, []);
     return typeof id === 'string' ? id : undefined;
   }
   return undefined;
+}
+
+/**
+ * Show or hide the breadcrumb of each treemap series in a new option. The top level has no
+ * breadcrumb; it shows only the virtual root.
+ */
+export function applyTreemapBreadcrumb(option: object, show: boolean): void {
+  const raw = 'series' in option ? option.series : undefined;
+  const series: unknown[] = raw == null ? [] : Array.isArray(raw) ? raw : [raw];
+  for (const s of series) {
+    if (s != null && typeof s === 'object' && 'type' in s && s.type === 'treemap') {
+      const breadcrumb =
+        'breadcrumb' in s && s.breadcrumb != null && typeof s.breadcrumb === 'object' ? s.breadcrumb : {};
+      Object.assign(s, { breadcrumb: { ...breadcrumb, show } });
+    }
+  }
 }
 
 /**
