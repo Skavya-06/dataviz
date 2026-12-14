@@ -402,6 +402,20 @@ function buildCandlestick(
 }
 
 /**
+ * Boxplot fill: the series color at 30% opacity. A series color with its own alpha keeps that alpha, so a
+ * transparent color stays hidden. A color that does not parse is returned unchanged.
+ */
+function getBoxplotFillColor(color: string): string {
+  try {
+    const values: unknown = colorManipulator.decomposeColor(color).values;
+    const alpha = Array.isArray(values) && values.length > 3 ? Number(values[3]) : 1;
+    return alpha < 1 ? color : colorManipulator.alpha(color, 0.3);
+  } catch {
+    return color;
+  }
+}
+
+/**
  * Boxplot series, one for each frame with five aligned numeric fields (see `resolveBoxplotSeries`). Boxplot has no
  * Grafana-native field convention, so fields are resolved by this plugin's name convention
  * (`min`/`q1`/`median`/`q3`/`max`, case-insensitive) and otherwise fall back to the first five numeric fields in
@@ -428,7 +442,7 @@ function buildBoxplots(
       // tooltip chip reads the stroke too. The fill is the same series color at lower
       // opacity so the solid median line stays visible on top of the box.
       itemStyle: {
-        color: colorManipulator.alpha(color, 0.3),
+        color: getBoxplotFillColor(color),
         borderColor: color,
       },
     };
