@@ -328,7 +328,7 @@ describe('useRelationsPersistence', () => {
       expect(onOptionsChange).toHaveBeenCalledWith(expect.objectContaining({ relationsViewZoom: 2.5 }));
     });
 
-    it('reads the options when the write runs, not when the roam event arrives', () => {
+    it('writes nothing when Remember view is turned off before the timer runs', () => {
       const fake = createFakeChart(roamed);
       const onFieldConfigChange = jest.fn();
       const onOptionsChange = jest.fn();
@@ -342,7 +342,7 @@ describe('useRelationsPersistence', () => {
         fake.emit('graphroam', {});
       });
       act(() => {
-        rerender({ ctx: context({ options: options() }) });
+        rerender({ ctx: context({ options: options({ relationsRememberView: false }) }) });
       });
       act(() => {
         jest.runAllTimers();
