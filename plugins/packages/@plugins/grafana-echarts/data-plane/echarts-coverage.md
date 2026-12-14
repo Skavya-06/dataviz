@@ -30,8 +30,9 @@ links in [References](#references).
 
 ## Master table
 
-One row per member of the `SeriesType` union in `src/editor/types.ts` (23
-members). The **plugin status** column is derived from
+One row per ECharts series type in the `SeriesType` union in `src/editor/types.ts`
+(23 rows). The union also has the `histogram` and `stat` routing tokens, which draw
+another family's series and have no row here. The **plugin status** column is derived from
 `supportedChartSeriesTypes` in `src/lib/echarts/charts/registry.ts`: anything not
 in that list makes `resolveChartModule` throw
 `Cannot resolve chart module, invalid <type>!`.
@@ -59,45 +60,50 @@ Verdicts use exactly four buckets:
 | `boxplot`       | `[[min, Q1, median, Q3, max], ...]`, positional                                             | `NumericWide` / `TimeSeriesWide` matched by field-name convention   | works today                                 | Enabled — [multi-value.md](./multi-value.md)                                                                                                                                         |
 | `candlestick`   | `[[open, close, lowest, highest], ...]` — **OCLH**, not OHLC (see below)                    | `TimeSeriesWide` with `open`/`high`/`low`/`close` fields            | works today                                 | Enabled — [multi-value.md](./multi-value.md)                                                                                                                                         |
 | `heatmap`       | `[[xIndex, yIndex, value], ...]` against **two category axes** (see below)                  | `NumericWide` pivoted to a category x category matrix               | works today                                 | Enabled — [heatmap-matrix.md](./heatmap-matrix.md)                                                                                                                                   |
-| `map`           | `[{ name: <regionName>, value }, ...]` plus a GeoJSON registered via `registerMap`          | Any frame with a region-name string field and a numeric field       | needs a reshape or an out-of-contract frame | Throws — **out of scope this pass**                                                                                                                                                  |
+| `map`           | `[{ name: <regionName>, value }, ...]` plus a GeoJSON registered via `registerMap`          | Any frame with a region-name string field and a numeric field       | needs a reshape or an out-of-contract frame | Enabled — routes to the geo panel; draws markers (`scatter`) and routes (`lines`) on `geo`, not a `map` series — [geo parity](../src/modules/geo/parity.md)                          |
 | `parallel`      | `[[d0, d1, ..., dn], ...]`; one row per polyline, one `parallelAxis` per dimension          | `NumericWide` — every numeric field becomes an axis                 | works today                                 | Enabled — [multivariate.md](./multivariate.md)                                                                                                                                       |
-| `lines`         | `[{ coords: [[x1, y1], [x2, y2], ...] }, ...]`; polylines in cartesian, geo or single axis  | none — no kind carries coordinate-pair polylines                    | no Grafana source                           | Throws — deferred, [#74](https://github.com/grafana/dataViz/issues/74); [stream.md](./stream.md) covers why single-axis does not rescue it                                           |
+| `lines`         | `[{ coords: [[x1, y1], [x2, y2], ...] }, ...]`; polylines in cartesian, geo or single axis  | none — no kind carries coordinate-pair polylines                    | works today                                 | Throws as a `SeriesType` — the geo panel registers `LinesChart` for its routes (`coords` on `geo`); no cartesian `lines` — [geo parity](../src/modules/geo/parity.md)                |
 | `graph`         | `data`/`nodes` plus `links`/`edges`; arbitrary topology, cycles allowed                     | Node graph nodes + edges frames                                     | works today                                 | Enabled — [graph-wide.md](./graph-wide.md)                                                                                                                                           |
 | `sankey`        | `data`/`nodes` plus `links`/`edges`, **DAG only** (see below)                               | Node graph nodes + edges frames                                     | works today (converter breaks cycles)       | Enabled — [graph-wide.md](./graph-wide.md)                                                                                                                                           |
 | `funnel`        | `[{ name, value }, ...]`; same slice model as `pie`                                         | Same as `pie`                                                       | works today                                 | Enabled — [part-to-whole.md](./part-to-whole.md)                                                                                                                                     |
-| `gauge`         | `[{ name, value }, ...]`, normally one item                                                 | Any numeric frame reduced to a single value                         | good fit, needs a converter                 | Throws                                                                                                                                                                               |
+| `gauge`         | `[{ name, value }, ...]`, normally one item                                                 | Any numeric frame reduced to a single value                         | works today                                 | Enabled — [gauge parity](../src/modules/gauge/parity.md)                                                                                                                             |
 | `pictorialBar`  | Bar data (`number[]` or `[[x, y]]`) plus a `symbol` (path/image) per item                   | Same as `bar`                                                       | good fit, needs a converter                 | Throws                                                                                                                                                                               |
 | `themeRiver`    | Flat `[[time, value, name], ...]` triples (see below)                                       | `TimeSeriesLong`, or wide/multi (one layer per numeric field)       | works today                                 | Enabled — [stream.md](./stream.md)                                                                                                                                                   |
 | `chord`         | `data`/`nodes` plus `links`/`edges` with weights; new in 6.0.0 (see below)                  | Node graph nodes + edges frames                                     | works today                                 | Enabled — [graph-wide.md](./graph-wide.md)                                                                                                                                           |
-| `custom`        | No fixed spec — whatever `renderItem` reads, addressed through `encode`                     | Anything, by construction                                           | works today                                 | Registered but not routable — [heatmap-binned.md](./heatmap-binned.md)                                                                                                               |
+| `custom`        | No fixed spec — whatever `renderItem` reads, addressed through `encode`                     | Anything, by construction                                           | works today                                 | Enabled — the state timeline and status history draw `custom` bars; the binned heatmap uses `CustomChart` — [heatmap-binned.md](./heatmap-binned.md)                                 |
 
 ### Counts
 
-Resolving the constituent arrays of `supportedChartSeriesTypes` gives **17
-enabled** and **6 throwing**:
+Resolving the constituent arrays of `supportedChartSeriesTypes` gives **22
+routing tokens** — 20 ECharts series types and the `histogram` and `stat`
+tokens:
 
-| Array                      | Defined in                | Members                                       |
-| -------------------------- | ------------------------- | --------------------------------------------- |
-| `cartesianTimeSeriesTypes` | `src/editor/cartesian.ts` | `line`, `bar`, `scatter`, `effectScatter` (4) |
-| `multiValueSeriesTypes`    | `src/editor/cartesian.ts` | `candlestick`, `boxplot` (2)                  |
-| `heatmapSeriesTypes`       | `src/editor/constants.ts` | `heatmap` (1)                                 |
-| `multivariateSeriesTypes`  | `src/editor/radar.ts`     | `radar`, `parallel` (2)                       |
-| `partToWholeSeriesTypes`   | `src/editor/pie.ts`       | `pie` + `funnel` (2)                          |
-| `hierarchySeriesTypes`     | `src/editor/constants.ts` | `treemap`, `sunburst` (2)                     |
-| `relationsSeriesTypes`     | `src/editor/constants.ts` | `graph`, `sankey`, `chord` (3)                |
-| `streamSeriesTypes`        | `src/editor/stream.ts`    | `themeRiver` (1)                              |
+| Array                      | Defined in                          | Members                                       |
+| -------------------------- | ----------------------------------- | --------------------------------------------- |
+| `cartesianTimeSeriesTypes` | `src/editor/cartesian.ts`           | `line`, `bar`, `scatter`, `effectScatter` (4) |
+| `multiValueSeriesTypes`    | `src/editor/cartesian.ts`           | `candlestick`, `boxplot` (2)                  |
+| —                          | literal in `registry.ts`            | `histogram` (1)                               |
+| `heatmapSeriesTypes`       | `src/editor/constants.ts`           | `heatmap` (1)                                 |
+| `multivariateSeriesTypes`  | `src/editor/radar.ts`               | `radar`, `parallel` (2)                       |
+| `partToWholeSeriesTypes`   | `src/editor/pie.ts`                 | `pie` + `funnel` (2)                          |
+| `gaugeSeriesTypes`         | `src/editor/gauge.ts`               | `gauge` (1)                                   |
+| `hierarchySeriesTypes`     | `src/editor/constants.ts`           | `treemap`, `sunburst` (2)                     |
+| `relationsSeriesTypes`     | `src/editor/relations/constants.ts` | `graph`, `sankey`, `chord` (3)                |
+| `streamSeriesTypes`        | `src/editor/stream.ts`              | `themeRiver` (1)                              |
+| `timelineSeriesTypes`      | `src/editor/timeline.ts`            | `custom` (1)                                  |
+| `geoSeriesTypes`           | `src/editor/geo.ts`                 | `map` (1)                                     |
+| `statSeriesTypes`          | `src/editor/stat.ts`                | `stat` (1)                                    |
 
-4 + 2 + 1 + 2 + 2 + 2 + 3 + 1 = **17**. The remaining 6 of the 23 `SeriesType`
-members — `tree`, `map`, `lines`, `gauge`, `pictorialBar`, `custom` — throw from
+4 + 2 + 1 + 1 + 2 + 2 + 1 + 2 + 3 + 1 + 1 + 1 + 1 = **22**. The remaining 3 of the
+25 `SeriesType` members — `tree`, `lines`, `pictorialBar` — throw from
 `resolveChartModule`.
 
-The **relations** family is now complete: `graph`, `sankey` and `chord` all consume
+The **relations** family is complete: `graph`, `sankey` and `chord` all consume
 the identical node/link model, differing only in layout (and, for sankey, in the
 cycle policy its layout forces). `lines` is the one member of ECharts' relationship
-group left out, and deliberately — it needs coordinate-pair polylines, which no
-Grafana frame carries. See the [Relations parity guide](../src/modules/relations/parity.md)
-for the three that shipped. See [#74](https://github.com/grafana/dataViz/issues/74) for why the
-fourth did not.
+group left out, because it needs coordinate-pair polylines, which no Cartesian
+frame carries; the geo panel draws its `lines` series from route points instead.
+See the [Relations parity guide](../src/modules/relations/parity.md).
 
 "Identical input" is literal. `getInitialData` in `GraphSeries.ts`, `SankeySeries.ts`
 and `ChordSeries.ts` reads the same two keys with the same precedence, then builds
@@ -126,11 +132,10 @@ All three are **hand-built only** — `getInitialData` reads `option.data`/`node
 literally and never goes through `getSource()`, so an ECharts `dataset` is invisible to
 them and a converter must emit arrays.
 
-`custom` is the odd one out: `CustomChart` **is** registered in
-`src/lib/echarts/echarts.ts` and the binned heatmap renders through it
-(`src/lib/echarts/options/binnedHeatmap.ts`), but `'custom'` is not a routable
-panel series type, so it is absent from `supportedChartSeriesTypes` and
-`resolveChartModule('custom')` throws.
+`custom` is shared: `CustomChart` is registered in `src/lib/echarts/echarts.ts`.
+The binned heatmap renders through it (`src/lib/echarts/options/binnedHeatmap.ts`),
+and `resolveChartModule('custom')` routes to the timeline family, whose state
+timeline and status history draw their bars with it.
 
 ## Why flat frames are the crux
 
@@ -340,13 +345,17 @@ Its data model is the node/link graph model:
 graph with `createGraphFromNodeEdge`. So it consumes the same input as `graph`
 and `sankey`, without the DAG restriction.
 
-## Geo and map are out of scope
+## Geo and map
 
-`map` (and the geo coordinate system generally) is **deliberately not covered in
-this pass**. It keeps a table row above, marked out of scope: the gap is not the
-frame — a region-name string field plus a numeric field is an ordinary Numeric
-frame — but the out-of-band GeoJSON that `echarts.registerMap` requires, plus
-projection and region-name normalization. That is its own design problem.
+The geo coordinate system is in scope: the geo panel is on `main`
+(`src/modules/geo`), and `map` is its routing token. The panel does not draw a
+`map` series. It registers `GeoComponent`, `LinesChart` and the country vector
+basemap with `echarts.registerMap` in `src/lib/echarts/geo/basemap.ts`, from an
+async chunk, so the other panels and the standalone viz bundle stay free of the
+basemap data and of the GeoJSON parser. A markers layer is a `scatter` series on
+`geo`, a heatmap layer is a `heatmap` series on `geo`, a route layer is a `lines`
+series on `geo`, and a GeoJSON layer draws its paths directly. See
+[geo parity](../src/modules/geo/parity.md).
 
 ## Registration gap
 
@@ -355,23 +364,27 @@ deliberately narrow set rather than the full barrel, so webpack can tree-shake.
 Currently registered:
 
 - **Series** — `LineChart`, `BarChart`, `ScatterChart`, `EffectScatterChart`,
-  `CandlestickChart`, `BoxplotChart`, `PieChart`, `FunnelChart`, `RadarChart`,
-  `ParallelChart`, `TreemapChart`, `SunburstChart`, `GraphChart`, `SankeyChart`,
-  `ChordChart`, `ThemeRiverChart`, `CustomChart`, `HeatmapChart` (18 — one more than
-  the 17 routable types, because `CustomChart` backs the binned heatmap).
+  `CandlestickChart`, `BoxplotChart`, `PieChart`, `FunnelChart`, `GaugeChart`,
+  `RadarChart`, `ParallelChart`, `TreemapChart`, `SunburstChart`, `GraphChart`,
+  `SankeyChart`, `ChordChart`, `ThemeRiverChart`, `CustomChart`, `HeatmapChart`
+  (19).
 - **Components** — `GridComponent`, `TooltipComponent`, `LegendComponent`,
   `TitleComponent`, `AxisPointerComponent`, `BrushComponent`, `RadarComponent`,
   `ParallelComponent`, `SingleAxisComponent`, `VisualMapContinuousComponent`,
-  `MarkLineComponent`, `MarkAreaComponent`.
+  `VisualMapPiecewiseComponent`, `MarkLineComponent`, `MarkAreaComponent`.
 - **Features** — `LegacyGridContainLabel` (required in ECharts 6 or
-  `grid.containLabel` is a no-op).
+  `grid.containLabel` is a no-op) and `LabelLayout`.
 - **Renderer** — `CanvasRenderer`.
 
+The geo panel adds the `geo` coordinate system in `src/lib/echarts/geo/basemap.ts`
+with `GeoComponent` and `LinesChart`, from its async chunk, together with the
+registered basemap. It does not import `MapChart`, because it draws no `map`
+series.
+
 Not registered and relevant here: `DatasetComponent` and `TransformComponent`
-(no dataset path today), `VisualMapPiecewiseComponent`, `DataZoomComponent`,
-`ToolboxComponent` (present but commented out), `MarkPointComponent`,
-`MatrixComponent` and `CalendarComponent` (the two box coordinate systems that
-`coordinateSystemUsage: 'box'` targets).
+(no dataset path today), `DataZoomComponent`, `ToolboxComponent` (present but
+commented out), `MarkPointComponent`, `MatrixComponent` and `CalendarComponent`
+(the two box coordinate systems that `coordinateSystemUsage: 'box'` targets).
 
 What each roadmap type would additionally need to import from `echarts/charts`
 (and, where applicable, `echarts/components`):
@@ -380,14 +393,14 @@ What each roadmap type would additionally need to import from `echarts/charts`
 | -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `tree`         | `TreeChart`         | none — self-contained                                                                                                                                  |
 | `parallel`     | `ParallelChart`     | **registered** — its `install` calls `use(ParallelComponent)` internally                                                                               |
-| `lines`        | `LinesChart`        | `GridComponent` (already registered) for cartesian; `GeoComponent` for geo — and note it **defaults** to `coordinateSystem: 'geo'`                     |
+| `lines`        | `LinesChart`        | **registered** with the geo panel's basemap for its route layers; a cartesian `lines` series would need `GridComponent` (already registered)           |
 | `graph`        | `GraphChart`        | **registered** — ships its own `View` coordinate system, so nothing extra was needed                                                                   |
 | `sankey`       | `SankeyChart`       | **registered** — self-contained (box layout, no coordinate component)                                                                                  |
-| `gauge`        | `GaugeChart`        | none — self-contained                                                                                                                                  |
+| `gauge`        | `GaugeChart`        | **registered** — `GaugeChart` is in `src/lib/echarts/echarts.ts`                                                                                       |
 | `pictorialBar` | `PictorialBarChart` | none — shares the bar grid layout, which `GridComponent` already covers                                                                                |
 | `themeRiver`   | `ThemeRiverChart`   | **registered** — needs **`SingleAxisComponent`**, since `ThemeRiverSeriesModel.dependencies = ['singleAxis']` and its `install` does _not_ register it |
 | `chord`        | `ChordChart`        | **registered** — self-contained (pins `coordinateSystem: 'none'`)                                                                                      |
-| `map`          | `MapChart`          | none at import time — its `install` calls `use(installGeo)`; but a GeoJSON still has to be supplied via `registerMap`                                  |
+| `map`          | `MapChart`          | not needed — the geo panel draws its layers on `geo`; `src/lib/echarts/geo/basemap.ts` registers `GeoComponent`, `LinesChart` and the basemap          |
 
 Adopting `dataset` for any series would additionally require registering
 `DatasetComponent` (and `TransformComponent` if ECharts-side transforms such as
@@ -410,8 +423,7 @@ Two items were checked but are recorded with reservations:
   `new SeriesData(['value'], this)` — a single value dimension — with a custom getter
   that yields `NaN` for a bare coordinate-array item and reads `dataItem.value` for an
   object item. So `value` is tooltip/`visualMap` metadata only and never affects
-  geometry, which comes exclusively from `coords`. See
-  [#74](https://github.com/grafana/dataViz/issues/74).
+  geometry, which comes exclusively from `coords`.
 - **`treemap` parent auto-summing — verified in source, undocumented upstream.**
   Both `TreemapSeries.js` and `SunburstSeries.js` define a private
   `completeTreeValue(dataNode)` that post-order traverses the tree and, with the
