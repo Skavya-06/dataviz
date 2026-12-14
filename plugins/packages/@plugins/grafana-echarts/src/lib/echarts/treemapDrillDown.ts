@@ -56,17 +56,33 @@ export function treemapRootNodeId(payload: unknown): string | undefined {
   return undefined;
 }
 
+/** Whether a tree data list has a node with the id. */
+function treeHasNode(nodes: unknown, id: string): boolean {
+  const list: unknown[] = Array.isArray(nodes) ? nodes : [];
+  return list.some((node) => {
+    if (node == null || typeof node !== 'object') {
+      return false;
+    }
+    if ('id' in node && node.id === id) {
+      return true;
+    }
+    return 'children' in node && treeHasNode(node.children, id);
+  });
+}
+
 /**
  * Show or hide the breadcrumb of each treemap series in a new option. The top level has no
- * breadcrumb; it shows only the virtual root.
+ * breadcrumb; it shows only after a drill down to `rootId`, while the series data has that node.
  */
-export function applyTreemapBreadcrumb(option: object, show: boolean): void {
+export function applyTreemapBreadcrumb(option: object, rootId?: string): void {
   const raw = 'series' in option ? option.series : undefined;
   const series: unknown[] = raw == null ? [] : Array.isArray(raw) ? raw : [raw];
   for (const s of series) {
     if (s != null && typeof s === 'object' && 'type' in s && s.type === 'treemap') {
       const breadcrumb =
         'breadcrumb' in s && s.breadcrumb != null && typeof s.breadcrumb === 'object' ? s.breadcrumb : {};
+      const data = 'data' in s ? s.data : undefined;
+      const show = rootId != null && treeHasNode(data, rootId);
       Object.assign(s, { breadcrumb: { ...breadcrumb, show } });
     }
   }

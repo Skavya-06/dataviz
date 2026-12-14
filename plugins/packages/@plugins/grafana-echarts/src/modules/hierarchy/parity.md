@@ -84,8 +84,9 @@ The other series options are not panel options. The Grafana color scheme owns th
 ### Drill down
 
 - **Treemap.** A click on the header of a parent node zooms to it. After a drill down, the breadcrumb starts with
-  "All"; a click on it goes back to the top level. The top level has no breadcrumb. The view root is view state only
-  and is not saved.
+  "All"; a click on it goes back to the top level. The top level has no breadcrumb. The breadcrumb shows only while
+  the data has the drilled-down node; when a refresh removes it, the chart shows the top level without a breadcrumb.
+  The view root is view state only and is not saved.
 - **Sunburst.** No drill down (grafana/dataviz#727).
 
 ## Standard (field-config) options

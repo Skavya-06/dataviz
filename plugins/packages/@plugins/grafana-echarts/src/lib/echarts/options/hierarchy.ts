@@ -249,9 +249,10 @@ export function getTreemapSeries(data: HierarchyData, ctx: HierarchySeriesContex
       ...(headerFormatter && { formatter: headerFormatter }),
     },
     itemStyle: { borderWidth: 1, gapWidth: 1, borderColor: ctx.theme.colors.background.primary },
-    // The first level is the hidden tree root: no header and no border.
+    // The first level is the hidden virtual root: no header, no tile label and no border.
+    // With no visible top-level node, ECharts draws the virtual root as a leaf tile.
     // https://echarts.apache.org/en/option.html#series-treemap.levels
-    levels: [{ upperLabel: { show: false }, itemStyle: { borderWidth: 0 } }],
+    levels: [{ upperLabel: { show: false }, label: { show: false }, itemStyle: { borderWidth: 0 } }],
     // The trail of the drill down. The top level has only the virtual root, so `useChartOption` shows
     // the breadcrumb only after a drill down.
     // https://echarts.apache.org/en/option.html#series-treemap.breadcrumb

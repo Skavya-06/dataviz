@@ -28,19 +28,24 @@ describe('treemapRootNodeId', () => {
 });
 
 describe('applyTreemapBreadcrumb', () => {
-  it('shows or hides the breadcrumb of each treemap series and keeps its style', () => {
+  const data = [
+    { id: '["a"]', name: 'a', children: [{ id: '["a","b"]', name: 'b' }] },
+    { id: '["c"]', name: 'c' },
+  ];
+
+  it('shows the breadcrumb only for a root id in the data and keeps its style', () => {
     const option = {
-      series: [{ type: 'treemap', breadcrumb: { show: false, itemStyle: { color: 'gray' } } }, { type: 'line' }],
+      series: [{ type: 'treemap', data, breadcrumb: { show: false, itemStyle: { color: 'gray' } } }, { type: 'line' }],
     };
 
-    applyTreemapBreadcrumb(option, true);
-    expect(option.series[0]).toEqual({
-      type: 'treemap',
-      breadcrumb: { show: true, itemStyle: { color: 'gray' } },
-    });
+    applyTreemapBreadcrumb(option, '["a","b"]');
+    expect(option.series[0].breadcrumb).toEqual({ show: true, itemStyle: { color: 'gray' } });
     expect(option.series[1]).toEqual({ type: 'line' });
 
-    applyTreemapBreadcrumb(option, false);
+    applyTreemapBreadcrumb(option, '["missing"]');
+    expect(option.series[0].breadcrumb).toEqual({ show: false, itemStyle: { color: 'gray' } });
+
+    applyTreemapBreadcrumb(option);
     expect(option.series[0].breadcrumb).toEqual({ show: false, itemStyle: { color: 'gray' } });
   });
 });

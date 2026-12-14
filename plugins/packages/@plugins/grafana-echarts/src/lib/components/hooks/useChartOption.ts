@@ -210,7 +210,7 @@ export function useChartOption(
       return;
     }
 
-    applyTreemapBreadcrumb(option, treemapRoot != null);
+    applyTreemapBreadcrumb(option, treemapRoot);
 
     const retained = relationsViewRef.current;
     if (retained != null && retained.variant === variant && retained.view != null) {
