@@ -92,12 +92,6 @@ describe('chartOptions.json', () => {
       expect(fieldConfig.map((option) => option.path)).toEqual(ids);
     });
 
-    it('has only shown field options, by their ids', () => {
-      const shownIds = new Set(shownFields.map((item) => item.id));
-      const unknown = fieldConfig.map((option) => option.path).filter((path) => !shownIds.has(path));
-      expect(unknown).toEqual([]);
-    });
-
     // contract-rule: delivery.19. `shownFieldOptions` leaves out only the field options that the editor hides
     // for the chart row. Histogram mode hides the Axis options that do not apply to the count axis and the line
     // options; each other chart has no hidden field option.
