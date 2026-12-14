@@ -56,10 +56,11 @@ describe('scripts/pr-title.sh', () => {
 		'fix(security/medium/plugins): update dependency foo to v2',
 		'feat(security/high/plugins): update dependency bar to v3',
 	]) {
-		test(`fails "${title}" and asks for the deps scope`, () => {
+		test(`fails "${title}" and asks for fix(deps) or chore(deps)`, () => {
 			const script = check(title);
 			assert.equal(script.status, 1);
-			assert.match(script.stdout, /^::error::.*deps/);
+			assert.match(script.stdout, /^::error::.*fix\(deps\).*chore\(deps\)/);
+			assert.match(script.stdout, /no-changelog/);
 			assert.ok(!script.stdout.includes(title), 'the title must not be printed');
 		});
 	}
