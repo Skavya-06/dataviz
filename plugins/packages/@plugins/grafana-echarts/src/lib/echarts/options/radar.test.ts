@@ -1,4 +1,5 @@
 import { createTheme } from '@grafana/data';
+import { format } from 'echarts/core';
 import { type VizLegendOptions } from '@grafana/schema';
 import { RADAR_FILL_AREA_OPACITY } from 'editor/radar';
 import { type RadarIndicator } from 'lib/echarts/converters/radar';
@@ -122,6 +123,60 @@ describe('getRadarComponent', () => {
   // decoration, and the issue asks for no editor option to bring it back.
   it('removes the alternating bands', () => {
     expect(getRadarComponent(indicator, 'polygon', undefined, theme).splitArea).toEqual({ show: false });
+  });
+
+  // Issue #904: a long name at the left or right of a narrow panel hangs past the canvas edge.
+  it('shrinks the web so long indicator names stay inside a narrow panel', () => {
+    const names = ['CPU %', 'Memory %', 'Disk %', 'Network Mbit/s'];
+    const longIndicator = names.map((name) => ({ name, max: 100 }));
+    const width = 240;
+    const height = 300;
+    const component = getRadarComponent(longIndicator, 'polygon', undefined, theme, undefined, width, height);
+    const radius = component.radius as number;
+    const gap = component.axisNameGap as number;
+    const font = `12px ${theme.typography.fontFamily}`;
+
+    expect(typeof component.radius).toBe('number');
+    expect(radius).toBeGreaterThan(0);
+    expect(radius).toBeLessThan((Math.min(width, height) / 2) * 0.75);
+
+    const geometry = [
+      { name: names[0], align: 'center', verticalAlign: 'bottom', x: width / 2, y: height / 2 - radius - gap },
+      { name: names[1], align: 'right', verticalAlign: 'middle', x: width / 2 - radius - gap, y: height / 2 },
+      { name: names[2], align: 'center', verticalAlign: 'top', x: width / 2, y: height / 2 + radius + gap },
+      { name: names[3], align: 'left', verticalAlign: 'middle', x: width / 2 + radius + gap, y: height / 2 },
+    ] as const;
+    for (const item of geometry) {
+      const rect = format.getTextRect(item.name, font, item.align, item.verticalAlign);
+      expect(item.x + rect.x).toBeGreaterThanOrEqual(0);
+      expect(item.y + rect.y).toBeGreaterThanOrEqual(0);
+      expect(item.x + rect.x + rect.width).toBeLessThanOrEqual(width);
+      expect(item.y + rect.y + rect.height).toBeLessThanOrEqual(height);
+    }
+  });
+
+  it('shrinks the web so top and bottom names stay inside a short panel', () => {
+    const names = ['CPU %', 'Memory %', 'Disk %', 'Network Mbit/s'];
+    const longIndicator = names.map((name) => ({ name, max: 100 }));
+    const width = 400;
+    const height = 140;
+    const component = getRadarComponent(longIndicator, 'polygon', undefined, theme, undefined, width, height);
+    const radius = component.radius as number;
+    const gap = component.axisNameGap as number;
+    const font = `12px ${theme.typography.fontFamily}`;
+    const top = format.getTextRect(names[0], font, 'center', 'bottom');
+    const bottom = format.getTextRect(names[2], font, 'center', 'top');
+
+    expect(radius).toBeLessThan((Math.min(width, height) / 2) * 0.75);
+    expect(height / 2 - radius - gap + top.y).toBeGreaterThanOrEqual(0);
+    expect(height / 2 + radius + gap + bottom.y + bottom.height).toBeLessThanOrEqual(height);
+  });
+
+  it('keeps the default percentage when the names fit at it', () => {
+    const shortIndicator = ['CPU', 'Memory', 'Disk', 'Network'].map((name) => ({ name, max: 100 }));
+    expect(getRadarComponent(shortIndicator, 'polygon', undefined, theme, undefined, 400, 300).radius).toBe('75%');
+    const bottom = { placement: 'bottom' } as VizLegendOptions;
+    expect(getRadarComponent(shortIndicator, 'polygon', undefined, theme, bottom, 400, 300).radius).toBe('62%');
   });
 });
 
