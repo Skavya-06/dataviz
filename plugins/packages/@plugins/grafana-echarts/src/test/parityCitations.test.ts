@@ -166,7 +166,11 @@ describe.each(PARITY_DOCS)('$doc citations', (policy) => {
         continue; // reported by the case above
       }
       const file = path.join(path.dirname(doc), target);
-      const names = new Set(parseTests(file).flatMap((test) => [test.name, test.fullName]));
+      const names = new Set(
+        parseTests(file)
+          .filter((test) => !test.skipped)
+          .flatMap((test) => [test.name, test.fullName])
+      );
       if (!names.has(name)) {
         missing.push(`${kind}: ${name} -> ${path.basename(file)}`);
       }

@@ -48,7 +48,9 @@ describe('multivariate option baselines', () => {
   });
 
   it.each(Object.entries(BASELINES))('%s cites a canvas test that exists', (_option, testName) => {
-    const tests = parseTests(path.join(__dirname, '../lib/components/multivariate.canvas.test.tsx'));
+    const tests = parseTests(path.join(__dirname, '../lib/components/multivariate.canvas.test.tsx')).filter(
+      (test) => !test.skipped
+    );
     expect(tests.map((test) => test.fullName)).toContain(testName);
   });
 });

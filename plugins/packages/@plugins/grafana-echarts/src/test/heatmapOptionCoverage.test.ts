@@ -52,7 +52,8 @@ describe('heatmap option baselines', () => {
   it.each(entries.flatMap(([name, entry]) => ('existing' in entry ? [[name, ...entry.existing] as const] : [])))(
     '%s cites a canvas test that exists',
     (_name, file, testName) => {
-      expect(parseTests(path.join(COMPONENTS, file)).map((test) => test.fullName)).toContain(testName);
+      const tests = parseTests(path.join(COMPONENTS, file)).filter((test) => !test.skipped);
+      expect(tests.map((test) => test.fullName)).toContain(testName);
     }
   );
 
