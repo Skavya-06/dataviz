@@ -87,29 +87,24 @@ const nameOf = (argumentList: string): string | undefined => {
 export function parseTests(path: string): ParsedTest[] {
   const source = blankComments(readFileSync(path, 'utf8'));
   const tests: ParsedTest[] = [];
-  const open: Array<{ name: string; end: number; skipped: boolean }> = [];
-  const call = /\b(xdescribe|xit|xtest|describe|it|test)((?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\(/g;
+  const open: Array<{ name: string | undefined; end: number; skipped: boolean }> = [];
+  const call =
+    /\b(xdescribe|xit|xtest|describe|it|test)((?:\s*\.\s*(?:each|only|skip|todo|concurrent|failing))*)\s*\(/g;
 
   let match: RegExpExecArray | null;
   while ((match = call.exec(source)) !== null) {
     const base = match[1];
-    let modifiers = modifierNames(match[2]);
+    const modifiers = modifierNames(match[2]);
     let start = match.index + match[0].length - 1;
     if (modifiers.includes('each')) {
       // `it.each(table)(name, cb)`: step over the table and take the next argument list.
-      const afterTable = matchBracket(source, start) + 1;
-      const rest = readModifiers(source, afterTable);
-      modifiers = [...modifiers, ...rest.modifiers];
-      if (source[rest.pos] !== '(') {
+      const next = source.indexOf('(', matchBracket(source, start) + 1);
+      if (next === -1) {
         continue;
       }
-      start = rest.pos;
+      start = next;
     }
     const end = matchBracket(source, start);
-    const name = nameOf(source.slice(start, end + 1));
-    if (name === undefined) {
-      continue;
-    }
 
     while (open.length > 0 && open[open.length - 1].end < match.index) {
       open.pop();
@@ -120,12 +115,22 @@ export function parseTests(path: string): ParsedTest[] {
       modifiers.includes('skip') ||
       modifiers.includes('todo') ||
       (open.at(-1)?.skipped ?? false);
-    if (base === 'describe' || base === 'xdescribe') {
+    const isDescribe = base === 'describe' || base === 'xdescribe';
+    const name = nameOf(source.slice(start, end + 1));
+    if (name === undefined) {
+      if (isDescribe) {
+        open.push({ name: undefined, end, skipped });
+      }
+      continue;
+    }
+    if (isDescribe) {
       open.push({ name, end, skipped });
       continue;
     }
     tests.push({
-      fullName: [...open.map((scope) => scope.name), name].join(' '),
+      fullName: [...open.map((scope) => scope.name), name]
+        .filter((part): part is string => part !== undefined)
+        .join(' '),
       name,
       snapshot: source.slice(start, end + 1).includes('toMatchCanvasSnapshot'),
       skipped,
@@ -136,14 +141,11 @@ export function parseTests(path: string): ParsedTest[] {
   return tests;
 }
 
+/** Every `it`/`test` in `path` that jest runs, without skipped or todo tests. */
+export function parseRunningTests(path: string): ParsedTest[] {
+  return parseTests(path).filter((test) => !test.skipped);
+}
+
 /** The names in a chain of `.` modifiers, such as `.concurrent.skip`. */
 const modifierNames = (chain: string): string[] =>
   [...chain.matchAll(/\.\s*([A-Za-z_$][\w$]*)/g)].map((modifier) => modifier[1]);
-
-/** Read a chain of `.` modifiers after `from`, and return the index of the next token. */
-const readModifiers = (source: string, from: number): { pos: number; modifiers: string[] } => {
-  const rest = source.slice(from);
-  const match = /^\s*((?:\.[A-Za-z_$][\w$]*\s*)*)/.exec(rest);
-  const length = match === null ? 0 : match[0].length;
-  return { pos: from + length, modifiers: modifierNames(match?.[1] ?? '') };
-};

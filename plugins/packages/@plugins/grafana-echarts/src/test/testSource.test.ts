@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { parseTests } from './testSource';
+import { parseRunningTests, parseTests } from './testSource';
 
 const source = `
 describe('outer', () => {
@@ -11,8 +11,9 @@ describe('outer', () => {
   it.todo('todo');
   xit('xit', () => {});
   xtest('xtest', () => {});
+  const cut = test.name.replace('second helper', '');
   it.each([1, 2])('table %s', () => {});
-  it.each([1, 2]).skip('table skipped', () => {});
+  it.skip.each([1, 2])('table skipped', () => {});
   describe.skip('skipped scope', () => {
     it('inside skipped describe', () => {});
     describe('nested', () => {
@@ -21,6 +22,9 @@ describe('outer', () => {
   });
   xdescribe('xdescribe scope', () => {
     it('inside xdescribe', () => {});
+  });
+  describe.skip(NAME, () => {
+    it('inside dynamic skipped describe', () => {});
   });
   describe('running scope', () => {
     it.skip('skipped in running', () => {});
@@ -50,44 +54,57 @@ describe('parseTests', () => {
       { fullName: 'outer todo', name: 'todo', snapshot: false, skipped: true, line: 6 },
       { fullName: 'outer xit', name: 'xit', snapshot: false, skipped: true, line: 7 },
       { fullName: 'outer xtest', name: 'xtest', snapshot: false, skipped: true, line: 8 },
-      { fullName: 'outer table %s', name: 'table %s', snapshot: false, skipped: false, line: 9 },
-      { fullName: 'outer table skipped', name: 'table skipped', snapshot: false, skipped: true, line: 10 },
+      { fullName: 'outer table %s', name: 'table %s', snapshot: false, skipped: false, line: 10 },
+      { fullName: 'outer table skipped', name: 'table skipped', snapshot: false, skipped: true, line: 11 },
       {
         fullName: 'outer skipped scope inside skipped describe',
         name: 'inside skipped describe',
         snapshot: false,
         skipped: true,
-        line: 12,
+        line: 13,
       },
       {
         fullName: 'outer skipped scope nested nested inside',
         name: 'nested inside',
         snapshot: false,
         skipped: true,
-        line: 14,
+        line: 15,
       },
       {
         fullName: 'outer xdescribe scope inside xdescribe',
         name: 'inside xdescribe',
         snapshot: false,
         skipped: true,
-        line: 18,
+        line: 19,
+      },
+      {
+        fullName: 'outer inside dynamic skipped describe',
+        name: 'inside dynamic skipped describe',
+        snapshot: false,
+        skipped: true,
+        line: 22,
       },
       {
         fullName: 'outer running scope skipped in running',
         name: 'skipped in running',
         snapshot: false,
         skipped: true,
-        line: 21,
+        line: 25,
       },
       {
         fullName: 'outer running scope runs in scope',
         name: 'runs in scope',
         snapshot: false,
         skipped: false,
-        line: 22,
+        line: 26,
       },
-      { fullName: 'snapshot', name: 'snapshot', snapshot: true, skipped: false, line: 25 },
+      { fullName: 'snapshot', name: 'snapshot', snapshot: true, skipped: false, line: 29 },
     ]);
+  });
+
+  it('returns only the tests that run', () => {
+    const running = parseRunningTests(file);
+    expect(running.map((test) => test.name)).toEqual(['runs', 'table %s', 'runs in scope', 'snapshot']);
+    expect(running.every((test) => !test.skipped)).toBe(true);
   });
 });
