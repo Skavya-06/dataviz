@@ -123,6 +123,8 @@ const RADAR_DEFAULT_START_ANGLE = Math.PI / 2;
 const remRadian = (radian: number) => ((radian % TWO_PI) + TWO_PI) % TWO_PI;
 const isAroundZero = (value: number) => Math.abs(value) < RADIAN_EPSILON;
 const getRadarLabelFont = (theme: GrafanaTheme2) => `${AXIS_FONT_SIZE}px ${theme.typography.fontFamily}`;
+const getDefaultRadiusPixels = (hasNativeLegend: boolean, plotWidth: number, plotHeight: number) =>
+  ((Math.min(plotWidth, plotHeight) / 2) * (hasNativeLegend ? 62 : 75)) / 100;
 const getIndicatorAngle = (index: number, count: number) => {
   const rawAngle = RADAR_DEFAULT_START_ANGLE + (index * TWO_PI) / count;
   return Math.atan2(Math.sin(rawAngle), Math.cos(rawAngle));
@@ -149,8 +151,8 @@ function getAxisNameAlignment(angle: number): {
 /**
  * The radar web radius that keeps every full indicator name inside the canvas,
  * with a lower limit. Returns the default percentage when the panel has no
- * dimensions or the names fit at the default radius. When the names fit only
- * above the lower limit, the caller cuts them to the room left at that radius.
+ * dimensions or the names fit at the default radius. The caller cuts any name
+ * that is wider than the room left at the chosen radius.
  */
 function getRadarRadius(
   indicatorNames: string[],
@@ -164,8 +166,7 @@ function getRadarRadius(
     return defaultRadius;
   }
 
-  const percent = hasNativeLegend ? 62 : 75;
-  const defaultPixels = ((Math.min(plotWidth, plotHeight) / 2) * percent) / 100;
+  const defaultPixels = getDefaultRadiusPixels(hasNativeLegend, plotWidth, plotHeight);
   // ECharts defaults for the radar center and start angle; the option does not override them.
   const cx = plotWidth / 2;
   const cy = plotHeight / 2;
@@ -219,7 +220,8 @@ function getIndicatorNameWidthLimits(indicatorNames: string[], radius: number, p
         : align === 'right'
           ? anchorX - leftEdge
           : 2 * Math.min(anchorX - leftEdge, rightEdge - anchorX);
-    const limit = Math.max(0, Math.floor(width));
+    // `truncateText` subtracts 1px from the limit, and the anchor can be fractional.
+    const limit = Math.max(0, Math.ceil(width) + 1);
     const previous = limits.get(name);
     limits.set(name, previous == null ? limit : Math.min(previous, limit));
   });
@@ -250,8 +252,12 @@ export function getRadarComponent(
   const indicatorNames = indicator.map((axis) => axis.name);
   const radius = getRadarRadius(indicatorNames, theme, hasNativeLegend, plotWidth, plotHeight);
   const widthLimits =
-    typeof radius === 'number' && plotWidth != null && plotHeight != null
-      ? getIndicatorNameWidthLimits(indicatorNames, radius, plotWidth)
+    plotWidth != null && plotHeight != null && plotWidth > 0 && plotHeight > 0
+      ? getIndicatorNameWidthLimits(
+          indicatorNames,
+          typeof radius === 'number' ? radius : getDefaultRadiusPixels(hasNativeLegend, plotWidth, plotHeight),
+          plotWidth
+        )
       : undefined;
   const font = getRadarLabelFont(theme);
 

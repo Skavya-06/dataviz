@@ -198,6 +198,43 @@ describe('getRadarComponent', () => {
     }
   });
 
+  it('keeps all four names whole when the web still has room above its lower limit', () => {
+    const names = ['CPU %', 'Memory %', 'Disk %', 'Network Mbit/s'];
+    const longIndicator = names.map((name) => ({ name, max: 100 }));
+    const width = 318;
+    const height = 246;
+    const component = getRadarComponent(longIndicator, 'polygon', undefined, theme, undefined, width, height);
+    const radius = component.radius as number;
+    const defaultPixels = ((Math.min(width, height) / 2) * 75) / 100;
+    const formatter = component.axisName?.formatter;
+    const formatName = (name: string) => (typeof formatter === 'function' ? formatter(name) : name);
+
+    expect(typeof component.radius).toBe('number');
+    expect(radius).toBeGreaterThan(Math.floor(defaultPixels * 0.5));
+    expect(radius).toBeLessThan(defaultPixels);
+    for (const name of names) {
+      expect(formatName(name)).toBe(name);
+    }
+  });
+
+  it('cuts a top name wider than the panel when the radius stays a percentage', () => {
+    const names = ['node_filesystem_read_bytes_total_label_long', 'Disk %'];
+    const longIndicator = names.map((name) => ({ name, max: 100 }));
+    const width = 203;
+    const height = 246;
+    const component = getRadarComponent(longIndicator, 'polygon', undefined, theme, undefined, width, height);
+    const font = `12px ${theme.typography.fontFamily}`;
+    const formatter = component.axisName?.formatter;
+    const formatName = (name: string) => (typeof formatter === 'function' ? formatter(name) : name);
+    const formatted = formatName(names[0]);
+    const rect = format.getTextRect(formatted, font, 'center', 'bottom');
+
+    expect(component.radius).toBe('75%');
+    expect(format.getTextRect(names[0], font, 'center', 'bottom').width).toBeGreaterThan(width);
+    expect(formatted).not.toBe(names[0]);
+    expect(rect.width).toBeLessThanOrEqual(width - 2 * 4);
+  });
+
   it('shrinks the web so top and bottom names stay inside a short panel', () => {
     const names = ['CPU %', 'Memory %', 'Disk %', 'Network Mbit/s'];
     const longIndicator = names.map((name) => ({ name, max: 100 }));
