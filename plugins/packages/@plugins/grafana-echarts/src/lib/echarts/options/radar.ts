@@ -70,8 +70,8 @@ export function getRadarSymbol(symbolSize: number | undefined): { symbol?: 'none
  * outside that radius (`axisNameGap` + the name itself), so a long name on the
  * left or right side of a narrow panel can cross the canvas edge. `getRadarRadius`
  * uses the panel pixel dimensions to shrink the radius when a name would not fit.
- * The multivariate chart module sets `rebuildOnResize` so a resize applies the
- * calculation again.
+ * The multivariate chart module sets `rebuildOnResize` for radar so a resize
+ * applies the calculation again.
  */
 
 /**
@@ -90,6 +90,13 @@ const RADAR_OUTER_RADIUS = '75%';
  * exists.
  */
 const RADAR_OUTER_RADIUS_WITH_LEGEND = '62%';
+
+/**
+ * Lowest web radius, as a share of the default radius. Without this limit a
+ * single long indicator name shrinks the web to a point. Names are cut to the
+ * room left at this radius instead.
+ */
+const RADAR_MIN_RADIUS_RATIO = 0.5;
 
 /**
  * Gap between the web and its indicator names, tightened from ECharts' 15px.
@@ -115,6 +122,11 @@ const RADAR_DEFAULT_START_ANGLE = Math.PI / 2;
 
 const remRadian = (radian: number) => ((radian % TWO_PI) + TWO_PI) % TWO_PI;
 const isAroundZero = (value: number) => Math.abs(value) < RADIAN_EPSILON;
+const getRadarLabelFont = (theme: GrafanaTheme2) => `${AXIS_FONT_SIZE}px ${theme.typography.fontFamily}`;
+const getIndicatorAngle = (index: number, count: number) => {
+  const rawAngle = RADAR_DEFAULT_START_ANGLE + (index * TWO_PI) / count;
+  return Math.atan2(Math.sin(rawAngle), Math.cos(rawAngle));
+};
 
 /** Alignment of one indicator name, mirroring ECharts `endTextLayout` for horizontal text. */
 function getAxisNameAlignment(angle: number): {
@@ -135,8 +147,10 @@ function getAxisNameAlignment(angle: number): {
 }
 
 /**
- * The radar web radius that keeps every indicator name inside the canvas. Returns the default percentage
- * when the panel has no dimensions or the names fit at the default radius.
+ * The radar web radius that keeps every full indicator name inside the canvas,
+ * with a lower limit. Returns the default percentage when the panel has no
+ * dimensions or the names fit at the default radius. When the names fit only
+ * above the lower limit, the caller cuts them to the room left at that radius.
  */
 function getRadarRadius(
   indicatorNames: string[],
@@ -155,12 +169,11 @@ function getRadarRadius(
   // ECharts defaults for the radar center and start angle; the option does not override them.
   const cx = plotWidth / 2;
   const cy = plotHeight / 2;
-  const font = `${AXIS_FONT_SIZE}px ${theme.typography.fontFamily}`;
+  const font = getRadarLabelFont(theme);
   let maxDistance = Infinity;
 
   indicatorNames.forEach((name, index) => {
-    const rawAngle = RADAR_DEFAULT_START_ANGLE + (index * TWO_PI) / indicatorNames.length;
-    const angle = Math.atan2(Math.sin(rawAngle), Math.cos(rawAngle));
+    const angle = getIndicatorAngle(index, indicatorNames.length);
     const { align, verticalAlign } = getAxisNameAlignment(angle);
     const rect = format.getTextRect(name, font, align, verticalAlign);
     const ux = Math.cos(angle);
@@ -183,7 +196,35 @@ function getRadarRadius(
   if (!Number.isFinite(maxPixels) || maxPixels >= defaultPixels) {
     return defaultRadius;
   }
-  return Math.max(0, Math.floor(maxPixels));
+  return Math.max(Math.floor(defaultPixels * RADAR_MIN_RADIUS_RATIO), Math.floor(maxPixels));
+}
+
+/**
+ * The room each indicator name has at the chosen radius. A name that appears
+ * on more than one axis gets the narrowest room.
+ */
+function getIndicatorNameWidthLimits(indicatorNames: string[], radius: number, plotWidth: number): Map<string, number> {
+  const cx = plotWidth / 2;
+  const limits = new Map<string, number>();
+
+  indicatorNames.forEach((name, index) => {
+    const angle = getIndicatorAngle(index, indicatorNames.length);
+    const { align } = getAxisNameAlignment(angle);
+    const anchorX = cx + Math.cos(angle) * (radius + RADAR_AXIS_NAME_GAP);
+    const rightEdge = plotWidth - RADAR_AXIS_NAME_EDGE_GAP;
+    const leftEdge = RADAR_AXIS_NAME_EDGE_GAP;
+    const width =
+      align === 'left'
+        ? rightEdge - anchorX
+        : align === 'right'
+          ? anchorX - leftEdge
+          : 2 * Math.min(anchorX - leftEdge, rightEdge - anchorX);
+    const limit = Math.max(0, Math.floor(width));
+    const previous = limits.get(name);
+    limits.set(name, previous == null ? limit : Math.min(previous, limit));
+  });
+
+  return limits;
 }
 
 /**
@@ -206,18 +247,33 @@ export function getRadarComponent(
   plotHeight?: number
 ): RadarComponentOption {
   const hasNativeLegend = legend?.placement === 'bottom' || legend?.placement === 'right';
+  const indicatorNames = indicator.map((axis) => axis.name);
+  const radius = getRadarRadius(indicatorNames, theme, hasNativeLegend, plotWidth, plotHeight);
+  const widthLimits =
+    typeof radius === 'number' && plotWidth != null && plotHeight != null
+      ? getIndicatorNameWidthLimits(indicatorNames, radius, plotWidth)
+      : undefined;
+  const font = getRadarLabelFont(theme);
 
   return {
     indicator,
-    radius: getRadarRadius(
-      indicator.map((axis) => axis.name),
-      theme,
-      hasNativeLegend,
-      plotWidth,
-      plotHeight
-    ),
+    radius,
     axisNameGap: RADAR_AXIS_NAME_GAP,
-    axisName: { ...getThemeTextStyle(theme), fontSize: AXIS_FONT_SIZE },
+    axisName: {
+      ...getThemeTextStyle(theme),
+      fontSize: AXIS_FONT_SIZE,
+      ...(widthLimits
+        ? {
+            formatter: (name?: string) => {
+              if (name == null) {
+                return '';
+              }
+              const width = widthLimits.get(name);
+              return width == null ? name : format.truncateText(name, width, font);
+            },
+          }
+        : {}),
+    },
     // Match the parallel axes: rings use the uPlot grid color and spokes the theme
     // border. ECharts uses the same light-theme greys in both themes.
     splitLine: { show: true, lineStyle: { color: getUPlotGridColor(theme) } },

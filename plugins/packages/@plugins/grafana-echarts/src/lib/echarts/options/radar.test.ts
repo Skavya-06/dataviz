@@ -135,6 +135,10 @@ describe('getRadarComponent', () => {
     const radius = component.radius as number;
     const gap = component.axisNameGap as number;
     const font = `12px ${theme.typography.fontFamily}`;
+    const formatName = (name: string) => {
+      const formatter = component.axisName?.formatter;
+      return typeof formatter === 'function' ? formatter(name) : name;
+    };
 
     expect(typeof component.radius).toBe('number');
     expect(radius).toBeGreaterThan(0);
@@ -147,7 +151,46 @@ describe('getRadarComponent', () => {
       { name: names[3], align: 'left', verticalAlign: 'middle', x: width / 2 + radius + gap, y: height / 2 },
     ] as const;
     for (const item of geometry) {
-      const rect = format.getTextRect(item.name, font, item.align, item.verticalAlign);
+      const rect = format.getTextRect(formatName(item.name), font, item.align, item.verticalAlign);
+      expect(item.x + rect.x).toBeGreaterThanOrEqual(0);
+      expect(item.y + rect.y).toBeGreaterThanOrEqual(0);
+      expect(item.x + rect.x + rect.width).toBeLessThanOrEqual(width);
+      expect(item.y + rect.y + rect.height).toBeLessThanOrEqual(height);
+    }
+  });
+
+  // A name wider than half the panel used to shrink the web to a point and
+  // still hang past the edge. The radius keeps its lower limit and the name is
+  // cut to the room left at that radius.
+  it('keeps the web at its lower limit and cuts names wider than half the panel', () => {
+    const names = ['CPU %', 'node_filesystem_avail_bytes', 'Disk %', 'node_filesystem_read_bytes_total'];
+    const longIndicator = names.map((name) => ({ name, max: 100 }));
+    const width = 203;
+    const height = 246;
+    const component = getRadarComponent(longIndicator, 'polygon', undefined, theme, undefined, width, height);
+    const radius = component.radius as number;
+    const gap = component.axisNameGap as number;
+    const font = `12px ${theme.typography.fontFamily}`;
+    const formatName = (name: string) => {
+      const formatter = component.axisName?.formatter;
+      return typeof formatter === 'function' ? formatter(name) : name;
+    };
+    const defaultPixels = ((Math.min(width, height) / 2) * 75) / 100;
+
+    expect(radius).toBe(Math.floor(defaultPixels * 0.5));
+    expect(format.getTextRect(names[1], font, 'right', 'middle').width).toBeGreaterThan(width / 2);
+    expect(format.getTextRect(names[3], font, 'left', 'middle').width).toBeGreaterThan(width / 2);
+    expect(formatName(names[1])).not.toBe(names[1]);
+    expect(formatName(names[3])).not.toBe(names[3]);
+
+    const geometry = [
+      { name: names[0], align: 'center', verticalAlign: 'bottom', x: width / 2, y: height / 2 - radius - gap },
+      { name: names[1], align: 'right', verticalAlign: 'middle', x: width / 2 - radius - gap, y: height / 2 },
+      { name: names[2], align: 'center', verticalAlign: 'top', x: width / 2, y: height / 2 + radius + gap },
+      { name: names[3], align: 'left', verticalAlign: 'middle', x: width / 2 + radius + gap, y: height / 2 },
+    ] as const;
+    for (const item of geometry) {
+      const rect = format.getTextRect(formatName(item.name), font, item.align, item.verticalAlign);
       expect(item.x + rect.x).toBeGreaterThanOrEqual(0);
       expect(item.y + rect.y).toBeGreaterThanOrEqual(0);
       expect(item.x + rect.x + rect.width).toBeLessThanOrEqual(width);

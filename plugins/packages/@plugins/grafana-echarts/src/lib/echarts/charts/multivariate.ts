@@ -153,8 +153,10 @@ function buildParallelOption(ctx: ChartContext, isGrafanaLegend: boolean): EChar
 export const multivariateChartModule: ChartModule = {
   legend: DEFAULT_CHART_LEGEND,
 
-  // The radar radius is in pixels when a long indicator name needs room in a narrow panel.
-  rebuildOnResize: true,
+  // The radar radius is in pixels when a long indicator name needs room in a
+  // narrow panel. Parallel keeps ECharts' own resize layout, so a rebuild would
+  // drop its axis selection.
+  rebuildOnResize: (ctx) => ctx.seriesType !== 'parallel',
 
   getDataIssue(ctx) {
     return getMultivariateIssue(ctx.frames, ctx.theme, ctx.seriesType === 'parallel' ? 'parallel' : 'radar');

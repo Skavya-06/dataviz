@@ -104,6 +104,13 @@ export const EChart: React.FC<Props> = ({
       chartModule.getSettledResizeOption?.(chartContext, { plotWidth, plotHeight }),
     [chartContext, chartModule]
   );
+  const rebuildOnResize = useMemo(
+    () =>
+      typeof chartModule.rebuildOnResize === 'function'
+        ? chartModule.rebuildOnResize(chartContext)
+        : chartModule.rebuildOnResize === true,
+    [chartContext, chartModule]
+  );
 
   const tooltipMode = chartContext.options.tooltip?.mode ?? TooltipDisplayMode.Single;
 
@@ -185,7 +192,7 @@ export const EChart: React.FC<Props> = ({
     isGrafanaLegend,
     plotWidth: width,
     plotHeight: height,
-    rebuildOnResize: chartModule.rebuildOnResize,
+    rebuildOnResize,
     tooltipSink,
     reportTooltipTrigger,
     relationsViewRef,

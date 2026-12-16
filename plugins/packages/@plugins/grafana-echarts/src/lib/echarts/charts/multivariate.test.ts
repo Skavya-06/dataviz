@@ -118,8 +118,13 @@ describe('multivariateChartModule radar option', () => {
       options: {},
     }) as unknown as ChartContext;
 
+  const rebuildsOnResize = (ctx: ChartContext) => {
+    const { rebuildOnResize } = multivariateChartModule;
+    return typeof rebuildOnResize === 'function' ? rebuildOnResize(ctx) : rebuildOnResize === true;
+  };
+
   it('rebuilds on resize and sizes the web from the plot width and height', () => {
-    expect(multivariateChartModule.rebuildOnResize).toBe(true);
+    expect(rebuildsOnResize(radarContext())).toBe(true);
 
     const narrow = multivariateChartModule.buildOption(radarContext(), {
       isGrafanaLegend: true,
@@ -173,6 +178,12 @@ describe('multivariateChartModule parallel option', () => {
 
   it('draws one parallel axis per number field', () => {
     expect(buildParallel().parallelAxis.map((axis) => axis.name)).toEqual(['Budget', 'Actual', 'Forecast']);
+  });
+
+  it('does not rebuild on resize, so its axis selection stays', () => {
+    const { rebuildOnResize } = multivariateChartModule;
+    const ctx = { ...makeContext(), seriesType: 'parallel' } as ChartContext;
+    expect(typeof rebuildOnResize === 'function' ? rebuildOnResize(ctx) : rebuildOnResize).toBe(false);
   });
 
   // ECharts' own default is 0.45, which reads as washed out against Grafana's
