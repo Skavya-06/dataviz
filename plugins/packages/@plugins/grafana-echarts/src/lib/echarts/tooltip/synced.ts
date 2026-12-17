@@ -35,20 +35,36 @@ export interface SeriesAtTime {
 }
 
 /**
- * Each series is shown at its own nearest drawn point, as core. If the nearest point is a gap, the series looks for
- * a real point within {@link NULL_SCAN_PROXIMITY_PX} px, as core. The header time is the nearest drawn time of the
- * rows; at an equal distance, the earlier time wins, as `closestIdx` of uPlot.
+ * Finds the nearest drawn time of all series first, as the header time; at an equal distance, the earlier time wins,
+ * as `closestIdx` of uPlot. Each series is then shown at its nearest point to that header time, also with the earlier
+ * point on a tie. If that point is a gap, the series looks for a real point within {@link NULL_SCAN_PROXIMITY_PX} px
+ * of the pointer, as core.
  */
 export function seriesAtTime(
   series: readonly SyncedSeries[],
   time: number,
   { timeToPixel }: Pick<SyncedSeriesTooltip, 'timeToPixel'> = {}
 ): SeriesAtTime | null {
-  let nearest: number | null = null;
+  let header: number | null = null;
+  for (const { x } of series) {
+    const index = nearestIndex(x, time);
+    if (index < 0) {
+      continue;
+    }
+    const at = x[index];
+    const distance = Math.abs(at - time);
+    if (header == null || distance < Math.abs(header - time) || (distance === Math.abs(header - time) && at < header)) {
+      header = at;
+    }
+  }
+  if (header == null) {
+    return null;
+  }
+
   const items: SeriesAtTime['items'] = [];
   for (let seriesIndex = 0; seriesIndex < series.length; seriesIndex++) {
     const { x, values } = series[seriesIndex];
-    const snapped = nearestIndex(x, time);
+    const snapped = nearestIndex(x, header);
     if (snapped < 0) {
       continue;
     }
@@ -75,17 +91,9 @@ export function seriesAtTime(
     if (dataIndex == null) {
       continue;
     }
-    const at = x[dataIndex];
-    if (
-      nearest == null ||
-      Math.abs(at - time) < Math.abs(nearest - time) ||
-      (Math.abs(at - time) === Math.abs(nearest - time) && at < nearest)
-    ) {
-      nearest = at;
-    }
     items.push({ seriesIndex, dataIndex });
   }
-  return nearest == null ? null : { time: nearest, items };
+  return items.length === 0 ? null : { time: header, items };
 }
 
 /**

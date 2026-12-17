@@ -82,6 +82,22 @@ describe('seriesAtTime', () => {
     }
   });
 
+  it('snaps every series to the nearest time of all series between its points', () => {
+    const dense = series('dense', [0, 10, 20, 30, 40, 50, 60], [20, 21, 23, 27, 31, 36, 42]);
+    const sparse = series('sparse', [0, 60], [50, 60]);
+
+    const result = seriesAtTime([dense, sparse], at(32));
+
+    expect(result).toEqual({
+      time: at(30),
+      items: [
+        { seriesIndex: 0, dataIndex: 3 },
+        { seriesIndex: 1, dataIndex: 0 },
+      ],
+    });
+    expect([dense.values[3], sparse.values[0]]).toEqual([27, 50]);
+  });
+
   it('looks for a real point within 15 px of a gap, and leaves the series out beyond that, as core does', () => {
     const gap = [series('a', [0, 1, 2], [10, null, 20])];
     const near = (time: number) => seriesAtTime(gap, time, { timeToPixel: (t) => ((t - T0) / MINUTE) * 10 });

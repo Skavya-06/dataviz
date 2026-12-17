@@ -70,6 +70,17 @@ describe('All tooltip of series with different time steps', () => {
     expect(tooltipText()).toContain(`sparse${sparseValue}`);
   });
 
+  it('uses the nearest dense time for both series between the dense points', async () => {
+    const chart = await renderPanel();
+    const x = chart.convertToPixel({ xAxisIndex: 0 }, from + 32 * MINUTE);
+    const [, y] = chart.convertToPixel({ seriesIndex: 0 }, [denseTimes[3], denseValues[3]]);
+
+    await dispatch(chart, 'mousemove', x, y);
+
+    expect(tooltipText()).toContain('dense27');
+    expect(tooltipText()).toContain('sparse50');
+  });
+
   it('keeps the Single tooltip to the nearest series', async () => {
     const chart = await renderPanel({ tooltip: TooltipDisplayMode.Single });
 
