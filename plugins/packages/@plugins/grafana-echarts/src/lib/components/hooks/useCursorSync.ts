@@ -157,12 +157,13 @@ export function useCursorSync(
         cursorSync.clear();
       }
     };
-    // A touch gives no `globalout`. Clear the pointer after the touch gestures end, so a tap's synthetic mousemove
-    // does not leave the pointer on the chart.
+    // A touch gives no `globalout`. Clear the pointer in a timer after the touch gestures end: `useTouchGestures`
+    // dispatches a synthetic mousemove in its own `touchend` listener, and a timer runs after all listeners of the
+    // event, where a microtask runs after each listener before that mousemove.
     const onTouchEnd = () => {
-      queueMicrotask(() => {
+      setTimeout(() => {
         pointer = null;
-      });
+      }, 0);
     };
     // As core, a scroll that moves the panel hides the synced tooltip, because the tooltip does not move with the
     // panel. The line is in the panel, so it stays. A scroll of another element, as a log panel, changes nothing.
