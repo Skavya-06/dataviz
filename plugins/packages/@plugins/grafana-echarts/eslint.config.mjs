@@ -1,5 +1,35 @@
+import { readdirSync } from 'node:fs';
 import { defineConfig } from 'eslint/config';
 import baseConfig from './.config/eslint.config.mjs';
+
+const chartModules = readdirSync(new URL('./src/modules', import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+
+const restrictedImports = [
+  'moment',
+  { name: '@grafana/ui/unstable', importNames: ['TableNG'], message: 'Import TableNG from @grafana/table.' },
+];
+
+const crossModuleImportRule = chartModules.map((moduleName) => ({
+  files: [`src/modules/${moduleName}/**/*.{ts,tsx}`],
+  rules: {
+    // Keep the shared restrictions in this block: a later matching config replaces
+    // the whole rule options of the base block.
+    'no-restricted-imports': [
+      'error',
+      {
+        paths: restrictedImports,
+        patterns: chartModules
+          .filter((other) => other !== moduleName)
+          .map((other) => ({
+            regex: `^(?:modules/${other}(?:/|$)|(?:\\.\\./)+(?:modules/)?${other}(?:/|$))`,
+            message: `Chart modules may not import from another chart module (${other}). Put shared code in src/lib.`,
+          })),
+      },
+    ],
+  },
+}));
 
 export default defineConfig([
   {
@@ -62,6 +92,7 @@ export default defineConfig([
       ],
     },
   },
+  ...crossModuleImportRule,
   {
     // Strict type-safety rules for production source only. Tests and test
     // helpers are excluded so fixtures can use loose types and casts.
