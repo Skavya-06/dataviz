@@ -123,8 +123,8 @@ describe('buildTimelineMultiTooltipModel', () => {
   });
 
   it('sorts numeric lanes by value, not by their text', () => {
-    expect(labelsAt(numericModel([10, 2]), { sort: SortOrder.Ascending })).toEqual(['L1', 'L0']);
-    expect(labelsAt(numericModel([10, 2]), { sort: SortOrder.Descending })).toEqual(['L0', 'L1']);
+    expect(labelsAt(numericModel([-5, -10]), { sort: SortOrder.Ascending })).toEqual(['L1', 'L0']);
+    expect(labelsAt(numericModel([-5, -10]), { sort: SortOrder.Descending })).toEqual(['L0', 'L1']);
   });
 
   it('sorts string lanes by their text', () => {
