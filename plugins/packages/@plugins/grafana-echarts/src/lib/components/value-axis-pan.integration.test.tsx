@@ -27,7 +27,11 @@ const frameOf = (cpu: FieldConfig = {}, extra: Array<{ name: string; config: Fie
     ],
   });
 
-type Axis = { min: number; max: number; axisLabel: { customValues?: number[] } };
+type Axis = {
+  min: number;
+  max: number;
+  axisLabel: { customValues?: number[]; formatter?: (value: number) => string };
+};
 const yAxes = (chart: EChartsType) => chart.getOption().yAxis as Axis[];
 /** The limits and the ticks of an axis. The other keys have the state of ECharts, for example the axis pointer. */
 const view = ({ min, max, axisLabel }: Axis) => ({ min, max, ticks: axisLabel.customValues });
@@ -98,6 +102,63 @@ describe('value axis pan in the Grafana panel', () => {
     expect(ticks.length).toBeGreaterThan(1);
     expect(ticks.every((tick) => tick >= after.min && tick <= after.max)).toBe(true);
     expect(onChangeTimeRange).not.toHaveBeenCalled();
+  });
+
+  // Issue #1006: a drag with 200 series must not lay out and draw every series again on each mouse move.
+  it('does not set the option on each move of a drag on a chart with 200 series', () => {
+    const many = frameOf(
+      {},
+      Array.from({ length: 199 }, (_, i) => ({ name: `series${i}`, config: {} }))
+    );
+    const { chart, unmount } = renderPanel(many);
+    const setOption = jest.spyOn(chart, 'setOption');
+    const { zrX, zrY } = yAxisLabelsPoint(chart);
+
+    act(() => {
+      chart.getZr().handler.dispatch('mousedown', { zrX, zrY });
+      for (const dy of [20, 40, 60]) {
+        document.dispatchEvent(new MouseEvent('mousemove', { clientY: zrY + dy }));
+      }
+    });
+    expect(setOption).not.toHaveBeenCalled();
+    act(() => void document.dispatchEvent(new MouseEvent('mouseup', { clientY: zrY + 60 })));
+    expect(setOption).toHaveBeenCalledTimes(1);
+    setOption.mockRestore();
+    unmount();
+  });
+
+  it('shows the moved y labels during the drag, and removes the picture on release', () => {
+    const { chart, unmount } = renderPanel();
+    const dom = chart.getDom();
+    const own = Array.from(dom.querySelectorAll('canvas'));
+    const [before] = yAxes(chart);
+    const format = before.axisLabel.formatter ?? ((value: number) => String(value));
+    const oldLabels = (before.axisLabel.customValues ?? []).map(format);
+    const point = yAxisLabelsPoint(chart);
+    const drawImage = jest.spyOn(CanvasRenderingContext2D.prototype, 'drawImage');
+
+    act(() => {
+      chart.getZr().handler.dispatch('mousedown', point);
+      document.dispatchEvent(new MouseEvent('mousemove', { clientY: point.zrY + 60 }));
+    });
+    const shown = Array.from(dom.querySelectorAll('span')).map((span) => span.textContent);
+    expect(shown.length).toBeGreaterThan(1);
+    expect(shown).not.toEqual(oldLabels);
+    expect(drawImage).toHaveBeenCalled();
+    drawImage.mockRestore();
+
+    act(() => void document.dispatchEvent(new MouseEvent('mouseup', { clientY: point.zrY + 60 })));
+    const [after] = yAxes(chart);
+    const movedLabels = (after.axisLabel.customValues ?? []).map(format);
+    const left = dom.querySelectorAll('span').length;
+    const afterCanvases = Array.from(dom.querySelectorAll('canvas'));
+    const opacities = own.map((canvas) => canvas.style.opacity);
+    unmount();
+
+    expect(shown).toEqual(movedLabels);
+    expect(left).toBe(0);
+    expect(afterCanvases).toEqual(own);
+    expect(opacities).toEqual(own.map(() => ''));
   });
 
   it('does not change the y axis for a drag of less than 5 px', () => {

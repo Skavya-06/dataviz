@@ -1,9 +1,51 @@
-import type { YAXisOption } from 'echarts/types/src/coord/cartesian/AxisModel';
+import { type YAXisOption } from 'echarts/types/src/coord/cartesian/AxisModel';
 import { getTicksInRange } from 'lib/echarts/axes/yTicks';
 import { type EChartsType } from 'lib/echarts/echarts';
 import { MIN_PAN_DISTANCE, panValueLimits, yAxisAt } from 'lib/echarts/timePan';
 import { readGridRect } from 'lib/echarts/touchNav';
 import { type RefObject, useEffect, useRef } from 'react';
+import { type ValueAxisPreview, startValueAxisPreview } from './rangePreview';
+
+interface AxisTicksHost {
+  getModel(): {
+    getComponent(main: string, index: number): { axis: { scale: { getTicks(): Array<{ value: number }> } } } | null;
+  };
+}
+
+function readRenderedTicks(chart: EChartsType, index: number): number[] {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the ticks of an axis of ECharts have no public API
+  const model = (chart as unknown as AxisTicksHost).getModel().getComponent('yAxis', index);
+  return (model?.axis.scale.getTicks() ?? []).map((tick) => tick.value).filter((value) => Number.isFinite(value));
+}
+
+function labelFormatter(axis: YAXisOption): (value: number) => string {
+  const formatter = axis.axisLabel?.formatter;
+  if (typeof formatter === 'function') {
+    return (value) => String(Reflect.apply(formatter, undefined, [value, 0, null]));
+  }
+  return (value) => String(value);
+}
+
+function labelColor(axis: YAXisOption): string | undefined {
+  const color = axis.axisLabel?.color;
+  return typeof color === 'string' ? color : undefined;
+}
+
+/** The ticks of `view` for the preview: the multiples of its step, or the rendered ticks of a log axis. */
+function previewTicks(view: AxisView, limits: Limits, rendered: number[]): number[] {
+  const hidden = (value: number) =>
+    (view.axisLabel.showMinLabel === false && value === limits.min) ||
+    (view.axisLabel.showMaxLabel === false && value === limits.max);
+  const inRange = (value: number) => value >= limits.min && value <= limits.max && !hidden(value);
+  if (view.axisLabel.customValues) {
+    return view.axisLabel.customValues.filter(inRange);
+  }
+  const step = rendered[1] - rendered[0];
+  const even =
+    rendered.length > 1 && rendered.every((tick, i) => i === 0 || Math.abs(tick - rendered[i - 1] - step) < step / 1e6);
+  const ticks = even ? getTicksInRange(limits.min, limits.max, step) : rendered;
+  return ticks.filter(inRange);
+}
 
 type Limits = { min: number; max: number };
 /** The keys of a y axis that a pan changes, as the option has them. */
@@ -72,8 +114,8 @@ function viewOf(start: AxisView, limits: Limits): AxisView {
  * (`useChartOption`). The hook reads the axes from it, because `getOption` makes a copy of all the data.
  * A new list also tells the hook that the chart shows no pan.
  *
- * shortcut: each mouse move of a drag draws the chart again (`setOption`), which is slow with many series.
- * Use a picture of the plot during the drag, as `startRangePreview`, to make the drag fast.
+ * The drag shows a picture of the plot (`startValueAxisPreview`), so the chart does not lay out and draw every
+ * series on each mouse move. The new limits go on the axis one time, on release.
  * https://echarts.apache.org/en/api.html#echartsInstance.getZr
  */
 export function useValueAxisPan(
@@ -117,8 +159,9 @@ export function useValueAxisPan(
         return;
       }
       const axes = yAxesRef.current;
+      const axis = axes[index];
       const entry = shownPan(index);
-      const start = entry?.shown ?? readAxis(axes[index]);
+      const start = entry?.shown ?? readAxis(axis);
       // The step of the ticks is from the view before the first pan: a moved range can have less than two ticks.
       const before = entry?.before ?? start;
       // An axis that fits the data has no number limits in the option: the limits are the values at the grid edges.
@@ -138,11 +181,25 @@ export function useValueAxisPan(
       latest.current();
       // The drag goes on outside the chart, as the x pan, so the listeners are on the document and use `clientY`.
       const downClientY = event.event instanceof MouseEvent ? event.event.clientY : event.offsetY;
+      const rendered = readRenderedTicks(chart, index);
+      const side = axis.position === 'right' ? ('right' as const) : ('left' as const);
+      const offset = typeof axis.offset === 'number' ? axis.offset : 0;
+      const sideOffsets = axes
+        .filter((other) => (other.position === 'right' ? 'right' : 'left') === side)
+        .map((other) => (typeof other.offset === 'number' ? other.offset : 0));
+      const previewOptions = {
+        yAxisIndex: index,
+        side,
+        offset,
+        sideOffsets,
+        formatter: labelFormatter(axis),
+        color: labelColor(axis),
+      };
       let shownDrag = 0;
-      let moved = false;
+      let preview: ValueAxisPreview | null | undefined;
       zr.setCursorStyle('grabbing');
 
-      // The axis shows the last move, so each move is a pan of the shown limits by the px since that move.
+      // The preview shows the last move, so each move is a pan of the shown limits by the px since that move.
       const onMove = (e: MouseEvent) => {
         // A new option during the drag (a refresh) draws its own range. The limits of the drag are for the old
         // data, so the drag stops.
@@ -154,8 +211,16 @@ export function useValueAxisPan(
         // A move along x only draws nothing.
         const next = dragPixels === shownDrag ? null : panValueLimits(chart, index, shown, dragPixels - shownDrag);
         if (next) {
-          [shown, shownDrag, moved] = [next, dragPixels, true];
-          showAxis(chart, index, viewOf(before, next));
+          [shown, shownDrag] = [next, dragPixels];
+          const view = viewOf(before, next);
+          if (preview === undefined) {
+            preview = startValueAxisPreview(chart, previewOptions);
+          }
+          if (preview) {
+            preview.show(dragPixels, previewTicks(view, next, rendered), next);
+          } else {
+            showAxis(chart, index, view);
+          }
         }
       };
       const onUp = (e: MouseEvent) => {
@@ -166,17 +231,18 @@ export function useValueAxisPan(
         endDrag();
         if (Math.abs(shownDrag) < MIN_PAN_DISTANCE) {
           // A click did not move the axis, so it draws nothing.
-          if (moved) {
-            showAxis(chart, index, start);
-          }
           return;
         }
+        const view = viewOf(before, shown);
+        // The new limits go on the axis one time, on release.
+        showAxis(chart, index, view);
         // A second pan keeps the view from before the first pan.
-        panned.set(index, { axes, before, shown: viewOf(before, shown) });
+        panned.set(index, { axes, before, shown: view });
       };
       document.addEventListener('mousemove', onMove);
       document.addEventListener('mouseup', onUp);
       endDrag = () => {
+        preview?.clear();
         document.removeEventListener('mousemove', onMove);
         document.removeEventListener('mouseup', onUp);
         endDrag = undefined;
