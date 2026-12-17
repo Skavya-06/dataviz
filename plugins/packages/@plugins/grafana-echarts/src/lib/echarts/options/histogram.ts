@@ -152,10 +152,14 @@ export function buildHistogramOption(input: HistogramOptionInput): EChartCartesi
     // The last x label is on the right edge of the plot. `containLabel` does not keep space for its right half.
     // A rotated label is longer than that space, so the grid then holds each label in full (`outerBounds`).
     grid: {
-      ...getCartesianGrid(isGrafanaLegend ? undefined : options.legend, {
-        left: spacing.left,
-        right: spacing.right + (options.xTickRotate ? ROTATED_RIGHT_PADDING : X_LABEL_OVERHANG),
-      }),
+      ...getCartesianGrid(
+        isGrafanaLegend ? undefined : options.legend,
+        {
+          left: spacing.left,
+          right: spacing.right + (options.xTickRotate ? ROTATED_RIGHT_PADDING : X_LABEL_OVERHANG),
+        },
+        theme
+      ),
       // `containLabel` keeps no space for an axis name. With a name, the grid holds the labels and the name, as
       // `getTimeCartesianGrid`. https://echarts.apache.org/en/option.html#grid.outerBoundsContain
       ...((hasAxisName || options.xTickRotate) && OUTER_BOUNDS_GRID),
