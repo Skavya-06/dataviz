@@ -64,7 +64,7 @@ export function useLegend({
 }: Options): { items: VizLegendItem[]; renderLegend: () => React.ReactElement<VizLayoutLegendProps> } {
   const panelContext = usePanelContext();
   const theme = useTheme2();
-  const placement = useMemo(() => getRenderedLegendPlacement(resolvedLegend, theme), [resolvedLegend, theme]);
+  const placement = getRenderedLegendPlacement(resolvedLegend, theme);
   // The toggle below gets each item, also an item with `hideFrom.legend`. The legend shows the others.
   const allItems = useLegendItems(chartModule, chartContext, resolvedLegend, isVizLegend);
   const items = useMemo(() => listedLegendItems(allItems), [allItems]);

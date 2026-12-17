@@ -111,6 +111,23 @@ describe('useLegend', () => {
     document.body.style.width = '';
   });
 
+  it('updates a right legend placement when the page width changes', () => {
+    document.body.style.width = '784px';
+    const opts = options({ resolvedLegend: { ...resolvedLegend, placement: 'right' } as VizLegendOptions });
+    const { result, rerender } = renderHook(() => useLegend(opts));
+
+    expect(legendProps(result.current.renderLegend()).placement).toBe('bottom');
+
+    document.body.style.width = '1400px';
+    rerender();
+    expect(legendProps(result.current.renderLegend()).placement).toBe('right');
+
+    document.body.style.width = '784px';
+    rerender();
+    expect(legendProps(result.current.renderLegend()).placement).toBe('bottom');
+    document.body.style.width = '';
+  });
+
   it('isolates other series on click for per-field families', () => {
     const { result } = renderHook(() => useLegend(options()));
 

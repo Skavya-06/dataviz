@@ -216,7 +216,7 @@ function buildTimeOption(
     // https://echarts.apache.org/en/option.html#useUTC
     ...(isUtcTimeZone(timeZone) ? { useUTC: true } : {}),
     legend: resolveEChartsLegend(isGrafanaLegend, options.legend, theme),
-    grid: getTimeCartesianGrid(isGrafanaLegend ? undefined : options.legend, getBarLabelSpace(cartSeries), theme),
+    grid: getTimeCartesianGrid(isGrafanaLegend ? undefined : options.legend, getBarLabelSpace(cartSeries)),
     xAxis: hiddenXAxes.length > 0 ? [xAxis, ...hiddenXAxes] : xAxis,
     yAxis: axes.yAxis,
     series,
@@ -301,7 +301,7 @@ function buildCategoryOption(
     ...cartesianCategoryDefaultOptions,
     legend: resolveEChartsLegend(isGrafanaLegend, options.legend, theme),
     grid: {
-      ...getCartesianGrid(isGrafanaLegend ? undefined : options.legend, extraAxisSpacing, theme),
+      ...getCartesianGrid(isGrafanaLegend ? undefined : options.legend, extraAxisSpacing),
       ...(hasAxisName ? OUTER_BOUNDS_GRID : {}),
     },
     ...(horizontal
@@ -459,7 +459,7 @@ function buildMultiValueOption(
   return {
     ...cartesianCategoryDefaultOptions,
     legend: resolveEChartsLegend(isGrafanaLegend, options.legend, theme),
-    grid: getCartesianGrid(isGrafanaLegend ? undefined : options.legend, undefined, theme),
+    grid: getCartesianGrid(isGrafanaLegend ? undefined : options.legend),
     xAxis,
     yAxis,
     series,

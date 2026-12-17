@@ -1,15 +1,12 @@
-import { createTheme, type GrafanaTheme2 } from '@grafana/data';
 import { type VizLegendOptions } from '@grafana/schema';
 import { debug, LOG_LEVELS } from 'development';
 import { type GridOption } from 'echarts/types/dist/shared';
 import { HEATMAP_VISUALMAP_HEIGHT, HEATMAP_VISUALMAP_WIDTH } from 'lib/echarts/options/constants';
-import { getRenderedLegendPlacement } from 'lib/echarts/options/legend';
 import { type HeatmapColorScalePlacement } from 'lib/echarts/options/types';
 
 const LEGEND_GRID_PADDING = 12;
 const DEFAULT_GRID_PADDING = 8;
 const LEFT_GRID_PADDING = 20;
-const DEFAULT_THEME = createTheme();
 
 export const OUTER_BOUNDS_GRID = {
   containLabel: false,
@@ -23,12 +20,10 @@ export function getCartesianGrid(
   // Extra px reserved on each side for stacked (offset) axes beyond the first,
   // axis names and bar value labels; `containLabel` only accounts for the
   // innermost axis labels on each side.
-  extraAxisSpacing?: { left?: number; right?: number; top?: number; bottom?: number },
-  theme: GrafanaTheme2 = DEFAULT_THEME
+  extraAxisSpacing?: { left?: number; right?: number; top?: number; bottom?: number }
 ): GridOption {
-  const placement = legend?.placement === 'right' ? getRenderedLegendPlacement(legend, theme) : legend?.placement;
-  const right = (placement === 'right' ? LEGEND_GRID_PADDING : 0) + (extraAxisSpacing?.right ?? 0);
-  const bottom = (placement === 'bottom' ? LEGEND_GRID_PADDING : 0) + (extraAxisSpacing?.bottom ?? 0);
+  const right = (legend?.placement === 'right' ? LEGEND_GRID_PADDING : 0) + (extraAxisSpacing?.right ?? 0);
+  const bottom = (legend?.placement === 'bottom' ? LEGEND_GRID_PADDING : 0) + (extraAxisSpacing?.bottom ?? 0);
   const left = DEFAULT_GRID_PADDING + (extraAxisSpacing?.left ?? 0);
   const top = DEFAULT_GRID_PADDING + (extraAxisSpacing?.top ?? 0);
 
@@ -44,12 +39,8 @@ export function getCartesianGrid(
  * https://echarts.apache.org/en/option.html#grid.outerBoundsMode
  * https://echarts.apache.org/en/option.html#grid.outerBoundsContain
  */
-export function getTimeCartesianGrid(
-  legend: VizLegendOptions | undefined,
-  top: number,
-  theme?: GrafanaTheme2
-): GridOption {
-  const grid = getCartesianGrid(legend, { top, right: DEFAULT_GRID_PADDING }, theme);
+export function getTimeCartesianGrid(legend: VizLegendOptions | undefined, top: number): GridOption {
+  const grid = getCartesianGrid(legend, { top, right: DEFAULT_GRID_PADDING });
   return { ...grid, ...OUTER_BOUNDS_GRID };
 }
 
@@ -63,10 +54,9 @@ export function getTimeCartesianGrid(
 export function getHeatmapGrid(
   placement: HeatmapColorScalePlacement,
   legend: VizLegendOptions | undefined,
-  extraAxisSpacing?: { left?: number; right?: number },
-  theme?: GrafanaTheme2
+  extraAxisSpacing?: { left?: number; right?: number }
 ): GridOption {
-  const baseGrid = getCartesianGrid(legend, undefined, theme);
+  const baseGrid = getCartesianGrid(legend);
 
   // Add some runtime checks to narrow these types
   // @todo remove before public release, but we want to leave these in to keep from mixing loose types

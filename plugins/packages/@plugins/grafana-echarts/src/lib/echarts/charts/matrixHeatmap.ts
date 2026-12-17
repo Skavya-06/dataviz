@@ -46,7 +46,7 @@ export function buildMatrixHeatmapOption(
   });
 
   const vizLegendOptions = isGrafanaLegend ? undefined : options.legend;
-  const grid: GridOption = getHeatmapGrid(placement, vizLegendOptions, undefined, theme);
+  const grid: GridOption = getHeatmapGrid(placement, vizLegendOptions);
 
   const formatDisplayValue = getDisplayProcessor({
     timeZone,

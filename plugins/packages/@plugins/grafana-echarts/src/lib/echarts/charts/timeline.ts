@@ -154,7 +154,7 @@ export const timelineChartModule: ChartModule = {
 
     return {
       ...cartesianTimeDefaultOptions,
-      grid: getCartesianGrid(isGrafanaLegend ? undefined : options.legend, undefined, theme),
+      grid: getCartesianGrid(isGrafanaLegend ? undefined : options.legend),
       xAxis,
       yAxis,
       series: [

@@ -158,7 +158,7 @@ export function buildBinnedHeatmapOption(
     : options;
   const series = buildSeries(heatmap, ctx, layered, cartSeries, overlayAxes, large ? visualMap : undefined, tooltip);
   const yAxis = buildYAxisOption(heatmap, axisStyle, layered, overlayAxes, plotHeight);
-  const grid = buildGridOption(isGrafanaLegend, options, overlayAxes, placement, theme);
+  const grid = buildGridOption(isGrafanaLegend, options, overlayAxes, placement);
   const xAxis = buildXAxisOption(heatmap, ctx, axisStyle, plotWidth, large ? layered.zLevel?.axis : undefined);
 
   return { ...cartesianTimeDefaultOptions, grid, xAxis, yAxis, series, visualMap };
@@ -235,7 +235,7 @@ function buildEmptyBinnedHeatmapOption(
   placement: HeatmapColorScalePlacement,
   plotWidth: number | undefined
 ): EChartBinnedHeatmapOption {
-  const { options, theme } = ctx;
+  const { options } = ctx;
 
   const xAxis = buildXAxisOption(null, ctx, axisStyle, plotWidth);
   const yAxis = mergeAxisStyle<YAXisOption>(cartesianTimeDefaultOptions.yAxis, axisStyle, {
@@ -244,7 +244,7 @@ function buildEmptyBinnedHeatmapOption(
 
   return {
     ...cartesianTimeDefaultOptions,
-    grid: getHeatmapGrid(placement, isGrafanaLegend ? undefined : options.legend, undefined, theme),
+    grid: getHeatmapGrid(placement, isGrafanaLegend ? undefined : options.legend),
     xAxis,
     yAxis,
     series: buildAnnotationSeries(ctx),
@@ -302,13 +302,12 @@ const buildGridOption = (
   isGrafanaLegend: boolean,
   options: PanelOptions,
   overlayAxes: CartesianYAxes | undefined,
-  placement: HeatmapColorScalePlacement,
-  theme: ChartContext['theme']
+  placement: HeatmapColorScalePlacement
 ) => {
   const vizLegendOptions = isGrafanaLegend ? undefined : options.legend;
   const extraAxisSpacing = overlayAxes ? getAxisGridSpacing(overlayAxes) : undefined;
 
-  return getHeatmapGrid(placement, vizLegendOptions, extraAxisSpacing, theme);
+  return getHeatmapGrid(placement, vizLegendOptions, extraAxisSpacing);
 };
 
 const buildSeries = (
