@@ -1,7 +1,9 @@
 import { type AbsoluteTimeRange, dateTime } from '@grafana/data';
+import { format } from 'echarts/core';
 import { getTimeXTicks } from 'lib/echarts/axes/timeXTicks';
 import { type EChartsType } from 'lib/echarts/echarts';
 import { AXIS_FONT_SIZE } from 'lib/echarts/options/base';
+import { getPlotRect } from 'lib/echarts/plotArea';
 import { rangeTransform, X_AXIS_LABEL_BAND } from 'lib/echarts/timePan';
 import { readGridRect } from 'lib/echarts/touchNav';
 
@@ -36,8 +38,12 @@ export interface ValueAxisPreviewOptions {
   yAxisIndex: number;
   side: 'left' | 'right';
   offset: number;
-  /** The offsets of the axes on `side`, so the labels of the other axes stay. */
-  sideOffsets: number[];
+  /** The old labels of the axis, whose width is cleared in the picture. */
+  labels: readonly string[];
+  /** The font of the axis labels (`axisLabel` style). */
+  font: string;
+  /** The distance in px from the axis line to its labels (ECharts `axisLabel.margin`). */
+  margin?: number;
   formatter: (value: number) => string;
   color?: string;
 }
@@ -48,16 +54,28 @@ export interface ValueAxisPreviewOptions {
  * A copy of the canvas goes over the chart: the plot area moves with a CSS transform, and the labels of the y axis
  * are DOM text. The chart itself does not change, so `clear` shows the range of `start` again. `null` when the
  * chart has no grid.
+ * shortcut: only a chart with one y axis uses the picture. With more, the copy of the plot would also move the
+ * series of the other axes, so the drag sets the option on each move (`useValueAxisPan`).
  * https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/drawImage
  */
 export function startValueAxisPreview(
   chart: EChartsType,
-  { yAxisIndex, side, offset, sideOffsets, formatter, color }: ValueAxisPreviewOptions
+  {
+    yAxisIndex,
+    side,
+    offset,
+    labels: oldLabels,
+    font,
+    margin = LABEL_MARGIN,
+    formatter,
+    color,
+  }: ValueAxisPreviewOptions
 ): ValueAxisPreview | null {
   const grid = readGridRect(chart);
+  const plot = getPlotRect(chart);
   const dom = chart.getDom();
   const canvases = Array.from(dom.querySelectorAll('canvas')).filter((c) => c.width > 0 && c.height > 0);
-  if (!grid || canvases.length === 0) {
+  if (!grid || !plot || canvases.length === 0) {
     return null;
   }
   // Canvas pixels for each CSS pixel.
@@ -89,25 +107,19 @@ export function startValueAxisPreview(
   const clip = document.createElement('div');
   clip.style.cssText = `${position(plotArea.x, plotArea.y, plotArea.width, plotArea.height)}overflow:hidden`;
   clip.append(plotCanvas);
-  // The labels of the moved axis are drawn again; the labels of the other axes stay.
+  // The labels of the moved axis are drawn again. Clear only the width of the widest old label, so the axis name
+  // and the rest of the picture stay. The labels of the other axes are not in this strip, as there is one y axis.
   const bandTop = Math.max(0, grid.y - AXIS_FONT_SIZE);
   const bandBottom = Math.min(chart.getHeight(), bottom + AXIS_FONT_SIZE);
   const bandHeight = bandBottom - bandTop;
-  const outerOffsets = sideOffsets.filter((other) => other > offset);
-  const nextOuter = outerOffsets.length > 0 ? Math.min(...outerOffsets) : undefined;
+  const labelWidth = oldLabels.reduce((width, label) => Math.max(width, format.getTextRect(label, font).width), 0);
+  const plotRight = plot.x + plot.width;
   const rightEdge = grid.x + grid.width;
-  const start =
-    side === 'left'
-      ? nextOuter === undefined
-        ? 0
-        : Math.max(0, grid.x - nextOuter + AXIS_LINE)
-      : rightEdge + offset + AXIS_LINE;
+  const start = side === 'left' ? Math.max(0, plot.x - offset - margin - labelWidth) : rightEdge + offset + AXIS_LINE;
   const end =
     side === 'left'
       ? Math.max(0, grid.x - offset - AXIS_LINE)
-      : nextOuter === undefined
-        ? chart.getWidth()
-        : Math.max(start, rightEdge + nextOuter - AXIS_LINE);
+      : Math.min(chart.getWidth(), plotRight + offset + margin + labelWidth);
   still.ctx?.clearRect(start * ratio, bandTop * ratio, Math.max(0, end - start) * ratio, bandHeight * ratio);
   const labels = document.createElement('div');
   labels.style.cssText = 'position:absolute;inset:0';
@@ -117,7 +129,8 @@ export function startValueAxisPreview(
   dom.append(root);
   // The chart stays in the page and gets the events, but the copy is the only picture.
   canvases.forEach((c) => (c.style.opacity = '0'));
-  const x = side === 'left' ? grid.x - offset - LABEL_MARGIN : grid.x + grid.width + offset + LABEL_MARGIN;
+  // ECharts places the labels at the true edge of the plot plus `axisLabel.margin`, on both sides.
+  const x = side === 'left' ? plot.x - offset - margin : plotRight + offset + margin;
   const transform = side === 'left' ? 'translate(-100%, -50%)' : 'translate(0, -50%)';
 
   return {

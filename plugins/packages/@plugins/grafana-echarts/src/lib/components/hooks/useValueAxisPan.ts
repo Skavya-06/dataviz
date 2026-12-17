@@ -1,6 +1,7 @@
 import { type YAXisOption } from 'echarts/types/src/coord/cartesian/AxisModel';
 import { getTicksInRange } from 'lib/echarts/axes/yTicks';
 import { type EChartsType } from 'lib/echarts/echarts';
+import { AXIS_FONT_SIZE } from 'lib/echarts/options/base';
 import { MIN_PAN_DISTANCE, panValueLimits, yAxisAt } from 'lib/echarts/timePan';
 import { readGridRect } from 'lib/echarts/touchNav';
 import { type RefObject, useEffect, useRef } from 'react';
@@ -29,6 +30,12 @@ function labelFormatter(axis: YAXisOption): (value: number) => string {
 function labelColor(axis: YAXisOption): string | undefined {
   const color = axis.axisLabel?.color;
   return typeof color === 'string' ? color : undefined;
+}
+
+function labelFont(axis: YAXisOption): string {
+  const size = typeof axis.axisLabel?.fontSize === 'number' ? axis.axisLabel.fontSize : AXIS_FONT_SIZE;
+  const family = typeof axis.axisLabel?.fontFamily === 'string' ? axis.axisLabel.fontFamily : 'sans-serif';
+  return `${size}px ${family}`;
 }
 
 /** The ticks of `view` for the preview: the multiples of its step, or the rendered ticks of a log axis. */
@@ -116,6 +123,8 @@ function viewOf(start: AxisView, limits: Limits): AxisView {
  *
  * The drag shows a picture of the plot (`startValueAxisPreview`), so the chart does not lay out and draw every
  * series on each mouse move. The new limits go on the axis one time, on release.
+ * shortcut: the picture is for a chart with one y axis. With more, the drag sets the option on each move, because
+ * the copy of the plot would move the series of the other axes too.
  * https://echarts.apache.org/en/api.html#echartsInstance.getZr
  */
 export function useValueAxisPan(
@@ -184,15 +193,16 @@ export function useValueAxisPan(
       const rendered = readRenderedTicks(chart, index);
       const side = axis.position === 'right' ? ('right' as const) : ('left' as const);
       const offset = typeof axis.offset === 'number' ? axis.offset : 0;
-      const sideOffsets = axes
-        .filter((other) => (other.position === 'right' ? 'right' : 'left') === side)
-        .map((other) => (typeof other.offset === 'number' ? other.offset : 0));
+      const formatLabel = labelFormatter(axis);
+      const margin = axis.axisLabel?.margin;
       const previewOptions = {
         yAxisIndex: index,
         side,
         offset,
-        sideOffsets,
-        formatter: labelFormatter(axis),
+        labels: rendered.map(formatLabel),
+        font: labelFont(axis),
+        ...(typeof margin === 'number' ? { margin } : {}),
+        formatter: formatLabel,
         color: labelColor(axis),
       };
       let shownDrag = 0;
@@ -214,7 +224,7 @@ export function useValueAxisPan(
           [shown, shownDrag] = [next, dragPixels];
           const view = viewOf(before, next);
           if (preview === undefined) {
-            preview = startValueAxisPreview(chart, previewOptions);
+            preview = axes.length === 1 ? startValueAxisPreview(chart, previewOptions) : null;
           }
           if (preview) {
             preview.show(dragPixels, previewTicks(view, next, rendered), next);
