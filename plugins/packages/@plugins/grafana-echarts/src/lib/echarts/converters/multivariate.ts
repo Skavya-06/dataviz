@@ -21,7 +21,8 @@ export interface MultivariateAxis {
 /**
  * One item: a row of the source frame, drawn as one radar polygon or one parallel line.
  * `values[i]` is the value on `axes[i]`. A `null` value draws at the center of the web on a
- * radar and leaves a gap on a parallel line.
+ * radar. On a parallel line the line skips that axis: it goes straight from the axis before to
+ * the axis after.
  */
 export interface MultivariateItem {
   name: string;

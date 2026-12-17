@@ -21,7 +21,8 @@ export interface RadarIndicator {
  * A single radar polygon (one closed shape on the chart).
  *
  * `value` is positional: `value[i]` corresponds to `indicator[i]`. ECharts draws
- * a `null` entry at the center of the web, not as a gap or a zero.
+ * a `null` entry at the center of the web, the same place as the lowest value of
+ * the axis.
  *
  * See https://echarts.apache.org/en/option.html#series-radar.data
  */
